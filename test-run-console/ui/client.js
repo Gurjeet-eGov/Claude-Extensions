@@ -1462,6 +1462,10 @@
     if (prev === value && note) { saveNote(true); return; }
     if (prev === value) value = '';
     if (prev === value) return;
+    // A result backed by evidence changes only with new evidence (server.mjs markWithEvidence says the
+    // same): say so here and stay on the case, rather than moving on and coming back with an error.
+    var held = evidenceHold(c, value);
+    if (held) { toast(held, 'bad'); return; }
     var prevComment = c.comments[ci] || '';
     c.statuses[ci] = value;
     if (note && note.comment != null) c.comments[ci] = note.comment;
@@ -1471,7 +1475,8 @@
     if (S.undo.length > 50) S.undo.shift();
     var failing = TR.classify(value) === 'fail';
     // A failure with nothing typed yet stays open for the comment and link; anything else moves on.
-    if (value && (!failing || note)) advance(key);
+    var landed = null;
+    if (value && (!failing || note)) { advance(key); landed = S.selected; }
     if (!value) toast('Test status cleared for ' + (c.id || 'the case') + '.');
     render();
     if (failing && !note) focusComment();
@@ -1482,8 +1487,29 @@
       return api('api_mark', req);
     }).then(function (r) {
       if (r.ok && note) delete S.drafts[key];
-      afterMark(c, ci, r, prev, prevComment);
+      afterMark(c, ci, r, prev, prevComment, landed);
     });
+  }
+
+  /**
+   * Why this case's result can't become `value` yet, or '': its screenshot or recording backs the
+   * result it has, and no new file was added since (the rule in server.mjs markWithEvidence).
+   */
+  function evidenceHold(c, value) {
+    var ev = (S.model && S.model.evidence && S.model.evidence[c.key]) || {};
+    var files = ['photo', 'video'].map(function (k) { return ev[k]; }).filter(Boolean);
+    if (files.some(function (f) { return f.fresh; })) return '';
+    var stale = files.filter(function (f) { return f.usedFor && f.usedFor !== value; });
+    if (!stale.length) return '';
+    return (c.id || 'This case') + ' is ' + stale[0].usedFor + ' with evidence (' + stale.map(function (f) { return f.name; }).join(', ') + '). To change the result, attach new evidence with Test Run Extension (a screenshot or a recording), or remove the files first.';
+  }
+
+  /** A save failed after the view moved on from the case (landed: the case it moved to): back to the case, unless someone has opened another since. */
+  function backTo(c, landed) {
+    if (!landed || landed === c.key || S.selected !== landed) return;
+    S.selected = c.key;
+    S.caseTool = null;
+    S.scrollToSel = true;
   }
 
   function focusComment() {
@@ -1499,8 +1525,9 @@
     try { t.setSelectionRange(end, end); } catch (e) { /* not a text field */ }
   }
 
-  function afterMark(c, ci, r, prev, prevComment) {
+  function afterMark(c, ci, r, prev, prevComment, landed) {
     delete S.pending[c.key];
+    if (!r.ok) backTo(c, landed); // the save failed: the case stays open, not the next one
     if (r.ok) {
       c.row = r.row;
       if (r.testedBy != null) c.testedBy = r.testedBy;
@@ -1544,14 +1571,15 @@
     if (moveOn === true) { var note = unsavedNote(c); if (note && note.issue != null) req.issue = note.issue; }
     if (req.comment == null && req.issue == null) return;
     S.pending[c.key] = true;
-    if (moveOn === true) advance(c.key);
+    var landed = null;
+    if (moveOn === true) { advance(c.key); landed = S.selected; }
     render();
     queueWrite(function () { return api('api_mark', req); }).then(function (r) {
       if (r.ok) {
         if (moveOn === true) delete S.drafts[c.key]; else delete d.comment;
         toast(moveOn === true ? (c.id || 'Case') + ' saved.' : 'Comment saved for ' + (c.id || 'the case') + '.');
       }
-      afterMark(c, ci, r, c.statuses[ci], c.comments[ci]);
+      afterMark(c, ci, r, c.statuses[ci], c.comments[ci], landed);
     });
   }
 
