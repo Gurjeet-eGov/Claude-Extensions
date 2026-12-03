@@ -1,0 +1,809 @@
+{
+  "version": 1,
+  "kinds": {
+    "issue": {
+      "https://github.com/eGov-Global/CMS-KENYA/issues/230": {
+        "value": {
+          "url": "https://github.com/eGov-Global/CMS-KENYA/issues/230",
+          "ref": "#230",
+          "added": "2026-12-01 01:05",
+          "addedBy": "Gurjeet Singh",
+          "title": "Citizen: Citizen logout in one browser does not end sessions in other browsers",
+          "priority": "P0",
+          "state": "closed",
+          "labels": [
+            "bug"
+          ],
+          "fetchedAt": "2026-12-03 00:27",
+          "fetchError": ""
+        },
+        "updated": "2026-12-03 00:27",
+        "by": "Gurjeet Singh"
+      },
+      "https://github.com/eGov-Global/CMS-KENYA/issues/231": {
+        "value": {
+          "url": "https://github.com/eGov-Global/CMS-KENYA/issues/231",
+          "ref": "#231",
+          "added": "2026-12-01 01:05",
+          "addedBy": "Gurjeet Singh",
+          "title": "Citizen: Citizen was logged in on same browser two different tabs, one got logged out",
+          "priority": "P0",
+          "state": "closed",
+          "labels": [
+            "bug"
+          ],
+          "fetchedAt": "2026-12-03 00:27",
+          "fetchError": ""
+        },
+        "updated": "2026-12-03 00:27",
+        "by": "Gurjeet Singh"
+      },
+      "https://github.com/eGov-Global/CMS-KENYA/issues/232": {
+        "value": {
+          "url": "https://github.com/eGov-Global/CMS-KENYA/issues/232",
+          "ref": "#232",
+          "added": "2026-12-01 01:05",
+          "addedBy": "Gurjeet Singh",
+          "title": "Configurator: ADMIN logged in on two windows of same browser, one got logged out and other",
+          "priority": "P0",
+          "state": "closed",
+          "labels": [
+            "bug"
+          ],
+          "fetchedAt": "2026-12-03 00:27",
+          "fetchError": ""
+        },
+        "updated": "2026-12-03 00:27",
+        "by": "Gurjeet Singh"
+      },
+      "https://github.com/eGov-Global/CMS-KENYA/issues/233": {
+        "value": {
+          "url": "https://github.com/eGov-Global/CMS-KENYA/issues/233",
+          "ref": "#233",
+          "added": "2026-12-01 01:05",
+          "addedBy": "Gurjeet Singh",
+          "title": "Configurator: 3 minute logout warning popup not displayed",
+          "priority": "P0",
+          "state": "closed",
+          "labels": [
+            "bug"
+          ],
+          "fetchedAt": "2026-12-03 00:27",
+          "fetchError": ""
+        },
+        "updated": "2026-12-03 00:27",
+        "by": "Gurjeet Singh"
+      },
+      "https://github.com/eGov-Global/CMS-KENYA/issues/235": {
+        "value": {
+          "url": "https://github.com/eGov-Global/CMS-KENYA/issues/235",
+          "ref": "#235",
+          "added": "2026-12-01 01:05",
+          "addedBy": "Gurjeet Singh",
+          "title": "[Bug] Employee & Citizen: Different employees logged in on same browser is not handled by idletimeout",
+          "priority": "P0",
+          "state": "closed",
+          "labels": [
+            "bug"
+          ],
+          "fetchedAt": "2026-12-03 00:27",
+          "fetchError": ""
+        },
+        "updated": "2026-12-03 00:27",
+        "by": "Gurjeet Singh"
+      },
+      "https://github.com/eGov-Global/CMS-KENYA/issues/245": {
+        "value": {
+          "url": "https://github.com/eGov-Global/CMS-KENYA/issues/245",
+          "ref": "#245",
+          "added": "2026-12-03 01:16",
+          "addedBy": "Gurjeet Singh",
+          "title": "[Bug] IDOR: a citizen can update another citizen's complaint via /request/_update",
+          "priority": "P1",
+          "state": "open",
+          "labels": [
+            "bug"
+          ],
+          "fetchedAt": "2026-12-03 01:17",
+          "fetchError": ""
+        },
+        "updated": "2026-12-03 01:17",
+        "by": "Gurjeet Singh"
+      }
+    },
+    "config": {
+      "global": {
+        "value": {
+          "version": 1,
+          "claude": false,
+          "tabs": {
+            "Security Audit": {
+              "role": "manual",
+              "headerRow": 1,
+              "columns": {
+                "id": "S .No",
+                "scenario": "Scenario",
+                "feature": "Feature",
+                "subFeature": "Sub feature",
+                "testType": "Test Type",
+                "testData": "Test Data",
+                "preCondition": "Pre Condition",
+                "expected": "Expected result",
+                "linkedIssue": "Linked issue",
+                "testedBy": "Tested by",
+                "testedOn": "Tested on"
+              },
+              "fillDown": true,
+              "cycle": "",
+              "release": ""
+            }
+          }
+        },
+        "updated": "2026-12-02 16:38",
+        "by": "Gurjeet Singh"
+      }
+    },
+    "auto": {
+      "Security Audit\n2.12.1 vapt_1\nSEC/001": {
+        "value": {
+          "runId": "20261203-095358-e7294e",
+          "wroteStatus": false,
+          "status": "",
+          "text": "filestore-access-requires-token.spec.ts",
+          "testedBy": "",
+          "testedOn": ""
+        },
+        "updated": "2026-12-03 15:23",
+        "by": "Gurjeet Singh"
+      },
+      "Security Audit\n2.12.1 vapt_1\nSEC/002": {
+        "value": {
+          "runId": "20261203-095358-e7294e",
+          "wroteStatus": false,
+          "status": "",
+          "text": "filestore-access-requires-token.spec.ts",
+          "testedBy": "",
+          "testedOn": ""
+        },
+        "updated": "2026-12-03 15:23",
+        "by": "Gurjeet Singh"
+      },
+      "Security Audit\n2.12.1 vapt_1\nSEC/003": {
+        "value": {
+          "runId": "20261203-095358-e7294e",
+          "wroteStatus": false,
+          "status": "",
+          "text": "filestore-access-requires-token.spec.ts",
+          "testedBy": "",
+          "testedOn": ""
+        },
+        "updated": "2026-12-03 15:23",
+        "by": "Gurjeet Singh"
+      },
+      "Security Audit\n2.12.1 vapt_1\nSEC/004": {
+        "value": {
+          "runId": "20261203-095358-e7294e",
+          "wroteStatus": false,
+          "status": "",
+          "text": "filestore-access-requires-token.spec.ts",
+          "testedBy": "",
+          "testedOn": ""
+        },
+        "updated": "2026-12-03 15:23",
+        "by": "Gurjeet Singh"
+      },
+      "Security Audit\n2.12.1 vapt_1\nSEC/005": {
+        "value": {
+          "runId": "20261203-095358-e7294e",
+          "wroteStatus": false,
+          "status": "",
+          "text": "filestore-access-requires-token.spec.ts",
+          "testedBy": "",
+          "testedOn": ""
+        },
+        "updated": "2026-12-03 15:23",
+        "by": "Gurjeet Singh"
+      },
+      "Security Audit\n2.12.1 vapt_1\nSEC/006": {
+        "value": {
+          "runId": "20261203-095358-e7294e",
+          "wroteStatus": false,
+          "status": "",
+          "text": "filestore-access-requires-token.spec.ts",
+          "testedBy": "",
+          "testedOn": ""
+        },
+        "updated": "2026-12-03 15:23",
+        "by": "Gurjeet Singh"
+      },
+      "Security Audit\n2.12.1 vapt_1\nSEC/007": {
+        "value": {
+          "runId": "20261203-095358-e7294e",
+          "wroteStatus": false,
+          "status": "",
+          "text": "filestore-access-requires-token.spec.ts",
+          "testedBy": "",
+          "testedOn": ""
+        },
+        "updated": "2026-12-03 15:23",
+        "by": "Gurjeet Singh"
+      },
+      "Security Audit\n2.12.1 vapt_1\nSEC/008": {
+        "value": {
+          "runId": "20261203-095358-e7294e",
+          "wroteStatus": false,
+          "status": "",
+          "text": "complaint-attachments-and-receipt-load.spec.ts",
+          "testedBy": "",
+          "testedOn": ""
+        },
+        "updated": "2026-12-03 15:23",
+        "by": "Gurjeet Singh"
+      },
+      "Security Audit\n2.12.1 vapt_1\nSEC/009": {
+        "value": {
+          "runId": "20261203-095358-e7294e",
+          "wroteStatus": false,
+          "status": "",
+          "text": "complaint-photo-and-receipt-load-signed-in.spec.ts",
+          "testedBy": "",
+          "testedOn": ""
+        },
+        "updated": "2026-12-03 15:23",
+        "by": "Gurjeet Singh"
+      },
+      "Security Audit\n2.12.1 vapt_1\nSEC/011": {
+        "value": {
+          "runId": "20261203-095358-e7294e",
+          "wroteStatus": false,
+          "status": "",
+          "text": "login-branding-images-load-before-sign-in.spec.ts",
+          "testedBy": "",
+          "testedOn": ""
+        },
+        "updated": "2026-12-03 15:23",
+        "by": "Gurjeet Singh"
+      },
+      "Security Audit\n2.12.1 vapt_1\nSEC/013": {
+        "value": {
+          "runId": "20261203-095358-e7294e",
+          "wroteStatus": false,
+          "status": "",
+          "text": "session-per-window.spec.ts",
+          "testedBy": "",
+          "testedOn": ""
+        },
+        "updated": "2026-12-03 15:23",
+        "by": "Gurjeet Singh"
+      },
+      "Security Audit\n2.12.1 vapt_1\nSEC/014": {
+        "value": {
+          "runId": "20261203-095358-e7294e",
+          "wroteStatus": false,
+          "status": "",
+          "text": "session-per-window.spec.ts",
+          "testedBy": "",
+          "testedOn": ""
+        },
+        "updated": "2026-12-03 15:23",
+        "by": "Gurjeet Singh"
+      },
+      "Security Audit\n2.12.1 vapt_1\nSEC/015": {
+        "value": {
+          "runId": "20261203-095358-e7294e",
+          "wroteStatus": false,
+          "status": "",
+          "text": "session-per-window.spec.ts",
+          "testedBy": "",
+          "testedOn": ""
+        },
+        "updated": "2026-12-03 15:23",
+        "by": "Gurjeet Singh"
+      },
+      "Security Audit\n2.12.1 vapt_1\nSEC/016": {
+        "value": {
+          "runId": "20261203-095358-e7294e",
+          "wroteStatus": false,
+          "status": "",
+          "text": "session-per-window.spec.ts",
+          "testedBy": "",
+          "testedOn": ""
+        },
+        "updated": "2026-12-03 15:23",
+        "by": "Gurjeet Singh"
+      },
+      "Security Audit\n2.12.1 vapt_1\nSEC/017": {
+        "value": {
+          "runId": "20261203-095358-e7294e",
+          "wroteStatus": false,
+          "status": "",
+          "text": "session-per-window.spec.ts",
+          "testedBy": "",
+          "testedOn": ""
+        },
+        "updated": "2026-12-03 15:23",
+        "by": "Gurjeet Singh"
+      },
+      "Security Audit\n2.12.1 vapt_1\nSEC/018": {
+        "value": {
+          "runId": "20261203-095358-e7294e",
+          "wroteStatus": false,
+          "status": "",
+          "text": "session-per-window.spec.ts",
+          "testedBy": "",
+          "testedOn": ""
+        },
+        "updated": "2026-12-03 15:23",
+        "by": "Gurjeet Singh"
+      },
+      "Security Audit\n2.12.1 vapt_1\nSEC/019": {
+        "value": {
+          "runId": "20261203-095358-e7294e",
+          "wroteStatus": false,
+          "status": "",
+          "text": "session-per-window.spec.ts",
+          "testedBy": "",
+          "testedOn": ""
+        },
+        "updated": "2026-12-03 15:23",
+        "by": "Gurjeet Singh"
+      },
+      "Security Audit\n2.12.1 vapt_1\nSEC/020": {
+        "value": {
+          "runId": "20261203-095358-e7294e",
+          "wroteStatus": false,
+          "status": "",
+          "text": "session-per-window.spec.ts",
+          "testedBy": "",
+          "testedOn": ""
+        },
+        "updated": "2026-12-03 15:23",
+        "by": "Gurjeet Singh"
+      },
+      "Security Audit\n2.12.1 vapt_1\nSEC/021": {
+        "value": {
+          "runId": "20261203-095358-e7294e",
+          "wroteStatus": false,
+          "status": "",
+          "text": "session-idle-timeout.spec.ts",
+          "testedBy": "",
+          "testedOn": ""
+        },
+        "updated": "2026-12-03 15:23",
+        "by": "Gurjeet Singh"
+      },
+      "Security Audit\n2.12.1 vapt_1\nSEC/022": {
+        "value": {
+          "runId": "20261203-095358-e7294e",
+          "wroteStatus": false,
+          "status": "",
+          "text": "session-idle-timeout.spec.ts",
+          "testedBy": "",
+          "testedOn": ""
+        },
+        "updated": "2026-12-03 15:23",
+        "by": "Gurjeet Singh"
+      },
+      "Security Audit\n2.12.1 vapt_1\nSEC/023": {
+        "value": {
+          "runId": "20261203-095358-e7294e",
+          "wroteStatus": false,
+          "status": "",
+          "text": "session-idle-timeout.spec.ts",
+          "testedBy": "",
+          "testedOn": ""
+        },
+        "updated": "2026-12-03 15:23",
+        "by": "Gurjeet Singh"
+      },
+      "Security Audit\n2.12.1 vapt_1\nSEC/024": {
+        "value": {
+          "runId": "20261203-095358-e7294e",
+          "wroteStatus": false,
+          "status": "",
+          "text": "session-idle-timeout.spec.ts",
+          "testedBy": "",
+          "testedOn": ""
+        },
+        "updated": "2026-12-03 15:23",
+        "by": "Gurjeet Singh"
+      },
+      "Security Audit\n2.12.1 vapt_1\nSEC/025": {
+        "value": {
+          "runId": "20261203-095358-e7294e",
+          "wroteStatus": false,
+          "status": "",
+          "text": "session-idle-timeout.spec.ts",
+          "testedBy": "",
+          "testedOn": ""
+        },
+        "updated": "2026-12-03 15:23",
+        "by": "Gurjeet Singh"
+      },
+      "Security Audit\n2.12.1 vapt_1\nSEC/027": {
+        "value": {
+          "runId": "20261203-095358-e7294e",
+          "wroteStatus": false,
+          "status": "",
+          "text": "session-idle-timeout.spec.ts",
+          "testedBy": "",
+          "testedOn": ""
+        },
+        "updated": "2026-12-03 15:23",
+        "by": "Gurjeet Singh"
+      },
+      "Security Audit\n2.12.1 vapt_1\nSEC/028": {
+        "value": {
+          "runId": "20261203-095358-e7294e",
+          "wroteStatus": false,
+          "status": "",
+          "text": "session-per-window.spec.ts",
+          "testedBy": "",
+          "testedOn": ""
+        },
+        "updated": "2026-12-03 15:23",
+        "by": "Gurjeet Singh"
+      },
+      "Security Audit\n2.12.1 vapt_1\nSEC/029": {
+        "value": {
+          "runId": "20261203-095358-e7294e",
+          "wroteStatus": false,
+          "status": "",
+          "text": "session-per-window.spec.ts",
+          "testedBy": "",
+          "testedOn": ""
+        },
+        "updated": "2026-12-03 15:23",
+        "by": "Gurjeet Singh"
+      },
+      "Security Audit\n2.12.1 vapt_1\nSEC/030": {
+        "value": {
+          "runId": "20261203-095358-e7294e",
+          "wroteStatus": false,
+          "status": "",
+          "text": "session-per-window.spec.ts",
+          "testedBy": "",
+          "testedOn": ""
+        },
+        "updated": "2026-12-03 15:23",
+        "by": "Gurjeet Singh"
+      },
+      "Security Audit\n2.12.1 vapt_1\nSEC/031": {
+        "value": {
+          "runId": "20261203-095358-e7294e",
+          "wroteStatus": false,
+          "status": "",
+          "text": "session-per-window.spec.ts",
+          "testedBy": "",
+          "testedOn": ""
+        },
+        "updated": "2026-12-03 15:23",
+        "by": "Gurjeet Singh"
+      },
+      "Security Audit\n2.12.1 vapt_1\nSEC/032": {
+        "value": {
+          "runId": "20261203-095358-e7294e",
+          "wroteStatus": false,
+          "status": "",
+          "text": "session-per-window.spec.ts",
+          "testedBy": "",
+          "testedOn": ""
+        },
+        "updated": "2026-12-03 15:23",
+        "by": "Gurjeet Singh"
+      },
+      "Security Audit\n2.12.1 vapt_1\nSEC/033": {
+        "value": {
+          "runId": "20261203-095358-e7294e",
+          "wroteStatus": false,
+          "status": "",
+          "text": "session-idle-timeout.spec.ts",
+          "testedBy": "",
+          "testedOn": ""
+        },
+        "updated": "2026-12-03 15:23",
+        "by": "Gurjeet Singh"
+      },
+      "Security Audit\n2.12.1 vapt_1\nSEC/034": {
+        "value": {
+          "runId": "20261203-095358-e7294e",
+          "wroteStatus": false,
+          "status": "",
+          "text": "session-idle-timeout.spec.ts",
+          "testedBy": "",
+          "testedOn": ""
+        },
+        "updated": "2026-12-03 15:23",
+        "by": "Gurjeet Singh"
+      },
+      "Security Audit\n2.12.1 vapt_1\nSEC/035": {
+        "value": {
+          "runId": "20261203-095358-e7294e",
+          "wroteStatus": false,
+          "status": "",
+          "text": "session-idle-timeout.spec.ts",
+          "testedBy": "",
+          "testedOn": ""
+        },
+        "updated": "2026-12-03 15:23",
+        "by": "Gurjeet Singh"
+      },
+      "Security Audit\n2.12.1 vapt_1\nSEC/036": {
+        "value": {
+          "runId": "20261203-095358-e7294e",
+          "wroteStatus": false,
+          "status": "",
+          "text": "session-idle-timeout.spec.ts",
+          "testedBy": "",
+          "testedOn": ""
+        },
+        "updated": "2026-12-03 15:23",
+        "by": "Gurjeet Singh"
+      },
+      "Security Audit\n2.12.1 vapt_1\nSEC/037": {
+        "value": {
+          "runId": "20261203-095358-e7294e",
+          "wroteStatus": false,
+          "status": "",
+          "text": "session-idle-timeout.spec.ts",
+          "testedBy": "",
+          "testedOn": ""
+        },
+        "updated": "2026-12-03 15:23",
+        "by": "Gurjeet Singh"
+      },
+      "Security Audit\n2.12.1 vapt_1\nSEC/039": {
+        "value": {
+          "runId": "20261203-095358-e7294e",
+          "wroteStatus": false,
+          "status": "",
+          "text": "session-idle-timeout.spec.ts",
+          "testedBy": "",
+          "testedOn": ""
+        },
+        "updated": "2026-12-03 15:23",
+        "by": "Gurjeet Singh"
+      },
+      "Security Audit\n2.12.1 vapt_1\nSEC/040": {
+        "value": {
+          "runId": "20261203-095358-e7294e",
+          "wroteStatus": false,
+          "status": "",
+          "text": "session-per-window.spec.ts",
+          "testedBy": "",
+          "testedOn": ""
+        },
+        "updated": "2026-12-03 15:23",
+        "by": "Gurjeet Singh"
+      },
+      "Security Audit\n2.12.1 vapt_1\nSEC/041": {
+        "value": {
+          "runId": "20261203-095358-e7294e",
+          "wroteStatus": false,
+          "status": "",
+          "text": "session-per-window.spec.ts",
+          "testedBy": "",
+          "testedOn": ""
+        },
+        "updated": "2026-12-03 15:23",
+        "by": "Gurjeet Singh"
+      },
+      "Security Audit\n2.12.1 vapt_1\nSEC/042": {
+        "value": {
+          "runId": "20261203-095358-e7294e",
+          "wroteStatus": false,
+          "status": "",
+          "text": "session-per-window.spec.ts",
+          "testedBy": "",
+          "testedOn": ""
+        },
+        "updated": "2026-12-03 15:23",
+        "by": "Gurjeet Singh"
+      },
+      "Security Audit\n2.12.1 vapt_1\nSEC/043": {
+        "value": {
+          "runId": "20261203-095358-e7294e",
+          "wroteStatus": false,
+          "status": "",
+          "text": "session-per-window.spec.ts",
+          "testedBy": "",
+          "testedOn": ""
+        },
+        "updated": "2026-12-03 15:23",
+        "by": "Gurjeet Singh"
+      },
+      "Security Audit\n2.12.1 vapt_1\nSEC/044": {
+        "value": {
+          "runId": "20261203-095358-e7294e",
+          "wroteStatus": false,
+          "status": "",
+          "text": "session-per-window.spec.ts",
+          "testedBy": "",
+          "testedOn": ""
+        },
+        "updated": "2026-12-03 15:23",
+        "by": "Gurjeet Singh"
+      },
+      "Security Audit\n2.12.1 vapt_1\nSEC/045": {
+        "value": {
+          "runId": "20261203-095358-e7294e",
+          "wroteStatus": false,
+          "status": "",
+          "text": "session-idle-timeout.spec.ts",
+          "testedBy": "",
+          "testedOn": ""
+        },
+        "updated": "2026-12-03 15:23",
+        "by": "Gurjeet Singh"
+      },
+      "Security Audit\n2.12.1 vapt_1\nSEC/046": {
+        "value": {
+          "runId": "20261203-095358-e7294e",
+          "wroteStatus": false,
+          "status": "",
+          "text": "session-idle-timeout.spec.ts",
+          "testedBy": "",
+          "testedOn": ""
+        },
+        "updated": "2026-12-03 15:23",
+        "by": "Gurjeet Singh"
+      },
+      "Security Audit\n2.12.1 vapt_1\nSEC/047": {
+        "value": {
+          "runId": "20261203-095358-e7294e",
+          "wroteStatus": false,
+          "status": "",
+          "text": "session-idle-timeout.spec.ts",
+          "testedBy": "",
+          "testedOn": ""
+        },
+        "updated": "2026-12-03 15:23",
+        "by": "Gurjeet Singh"
+      },
+      "Security Audit\n2.12.1 vapt_1\nSEC/048": {
+        "value": {
+          "runId": "20261203-095358-e7294e",
+          "wroteStatus": false,
+          "status": "",
+          "text": "session-idle-timeout.spec.ts",
+          "testedBy": "",
+          "testedOn": ""
+        },
+        "updated": "2026-12-03 15:23",
+        "by": "Gurjeet Singh"
+      },
+      "Security Audit\n2.12.1 vapt_1\nSEC/049": {
+        "value": {
+          "runId": "20261203-095358-e7294e",
+          "wroteStatus": false,
+          "status": "",
+          "text": "session-idle-timeout.spec.ts",
+          "testedBy": "",
+          "testedOn": ""
+        },
+        "updated": "2026-12-03 15:23",
+        "by": "Gurjeet Singh"
+      },
+      "Security Audit\n2.12.1 vapt_1\nSEC/051": {
+        "value": {
+          "runId": "20261203-095358-e7294e",
+          "wroteStatus": false,
+          "status": "",
+          "text": "session-idle-timeout.spec.ts",
+          "testedBy": "",
+          "testedOn": ""
+        },
+        "updated": "2026-12-03 15:23",
+        "by": "Gurjeet Singh"
+      },
+      "Security Audit\n2.12.1 vapt_1\nSEC/052": {
+        "value": {
+          "runId": "20261203-095358-e7294e",
+          "wroteStatus": false,
+          "status": "",
+          "text": "session-across-portals.spec.ts",
+          "testedBy": "",
+          "testedOn": ""
+        },
+        "updated": "2026-12-03 15:23",
+        "by": "Gurjeet Singh"
+      },
+      "Security Audit\n2.12.1 vapt_1\nSEC/053": {
+        "value": {
+          "runId": "20261203-095358-e7294e",
+          "wroteStatus": false,
+          "status": "",
+          "text": "session-across-portals.spec.ts",
+          "testedBy": "",
+          "testedOn": ""
+        },
+        "updated": "2026-12-03 15:23",
+        "by": "Gurjeet Singh"
+      },
+      "Security Audit\n2.12.1 vapt_1\nSEC/054": {
+        "value": {
+          "runId": "20261203-095358-e7294e",
+          "wroteStatus": false,
+          "status": "",
+          "text": "session-idle-timeout.spec.ts",
+          "testedBy": "",
+          "testedOn": ""
+        },
+        "updated": "2026-12-03 15:23",
+        "by": "Gurjeet Singh"
+      },
+      "Security Audit\n2.12.1 vapt_1\nSEC/055": {
+        "value": {
+          "runId": "20261203-095358-e7294e",
+          "wroteStatus": false,
+          "status": "",
+          "text": "session-idle-timeout.spec.ts",
+          "testedBy": "",
+          "testedOn": ""
+        },
+        "updated": "2026-12-03 15:23",
+        "by": "Gurjeet Singh"
+      },
+      "Security Audit\n2.12.1 vapt_1\nSEC/056": {
+        "value": {
+          "runId": "20261203-095358-e7294e",
+          "wroteStatus": true,
+          "status": "Pass",
+          "text": "filestore-access-requires-token.spec.ts",
+          "testedBy": "Gurjeet Singh",
+          "testedOn": "2026-12-03 12:01"
+        },
+        "updated": "2026-12-03 15:23",
+        "by": "Gurjeet Singh"
+      },
+      "Security Audit\n2.12.1 vapt_1\nSEC/058": {
+        "value": {
+          "runId": "20261203-095358-e7294e",
+          "wroteStatus": true,
+          "status": "Pass",
+          "text": "session-idle-timeout.spec.ts",
+          "testedBy": "Gurjeet Singh",
+          "testedOn": "2026-12-03 12:01"
+        },
+        "updated": "2026-12-03 15:23",
+        "by": "Gurjeet Singh"
+      },
+      "Security Audit\n2.12.1 vapt_1\nSEC/061": {
+        "value": {
+          "runId": "20261203-095358-e7294e",
+          "wroteStatus": true,
+          "status": "Fail",
+          "text": "complaint-update-owner-only.spec.ts: updates citizen B was able to make, or that were refused for another reason",
+          "testedBy": "Gurjeet Singh",
+          "testedOn": "2026-12-03 12:01"
+        },
+        "updated": "2026-12-03 15:23",
+        "by": "Gurjeet Singh"
+      },
+      "Security Audit\n2.12.1 vapt_1\nSEC/062": {
+        "value": {
+          "runId": "20261203-095358-e7294e",
+          "wroteStatus": true,
+          "status": "Pass",
+          "text": "complaint-update-owner-only.spec.ts",
+          "testedBy": "Gurjeet Singh",
+          "testedOn": "2026-12-03 12:01"
+        },
+        "updated": "2026-12-03 15:23",
+        "by": "Gurjeet Singh"
+      },
+      "Security Audit\n2.12.1 vapt_1\nSEC/063": {
+        "value": {
+          "runId": "20261203-095358-e7294e",
+          "wroteStatus": true,
+          "status": "Pass",
+          "text": "complaint-update-owner-only.spec.ts",
+          "testedBy": "Gurjeet Singh",
+          "testedOn": "2026-12-03 12:01"
+        },
+        "updated": "2026-12-03 15:23",
+        "by": "Gurjeet Singh"
+      }
+    }
+  }
+}
