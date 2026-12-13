@@ -355,7 +355,7 @@ export async function runWorkbook(run) {
     ['Skipped', t.skipped],
     ['Flaky', t.flaky],
     ['Total', t.total],
-    ['Pass rate (of passed + failed)', rate == null ? '' : rate / 100],
+    ['Pass rate (of passed + failed + skipped)', rate == null ? '' : rate / 100],
     ['Imported by', run.by || ''],
   ];
   for (const r of rows) sum.addRow(r);

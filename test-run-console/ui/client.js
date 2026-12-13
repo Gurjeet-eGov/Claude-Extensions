@@ -419,7 +419,7 @@
     var open = S.dlMenu === where;
     return '<span class="dl-wrap"><button' + (cls ? ' class="' + cls + '"' : '') + ' data-action="dl-menu" data-where="' + where + '" aria-haspopup="menu" aria-expanded="' + open + '">' + label + ' <span class="caret" aria-hidden="true">▾</span></button>' +
       (open ? '<div class="dl-menu" role="menu">' +
-        '<button role="menuitem" data-action="download"><b>Summary Report</b><span>The workbook (.xlsx), right away</span></button>' +
+        '<button role="menuitem" data-action="download"><b>Summary Report</b><span>The workbook (.xlsx) with a summary sheet, right away</span></button>' +
         '<button role="menuitem" data-action="complete-report"><b>Complete Report</b><span>Workbook and its screenshots and recordings (.zip)</span></button></div>' : '') + '</span>';
   }
 
@@ -615,7 +615,7 @@
     if (hasAuto && S.sumView === 'automated') return h + '<div class="section">' + pubAutoView(pk, sw) + '</div>';
     // The suite and cycle are picked above, so no title here; on paper, one line says what it is.
     var published = 'published ' + pk.idx.publishedAt + (pk.idx.by ? ' by ' + pk.idx.by : '');
-    var tools = '<div class="report-tools no-print">' + sw + '<span class="updated grow">Updated on: ' + esc(pk.idx.publishedAt) + '</span>' + (pk.w.xlsx ? '<a class="btn" href="reports/' + encodeURIComponent(pk.w.slug) + '.xlsx" download="' + esc(pk.w.title) + '.xlsx" title="The workbook as published, with a Known issues sheet"><span aria-hidden="true">⤓</span> Download</a>' : '') +
+    var tools = '<div class="report-tools no-print">' + sw + '<span class="updated grow">Updated on: ' + esc(pk.idx.publishedAt) + '</span>' + (pk.w.xlsx ? '<a class="btn" href="reports/' + encodeURIComponent(pk.w.slug) + '.xlsx" download="' + esc(pk.w.title) + '.xlsx" title="The workbook as published, with a Known issues sheet and a Test Run Summary sheet"><span aria-hidden="true">⤓</span> Download</a>' : '') +
       '<button data-action="print">Print / PDF</button></div>';
     if (!pk.suite) return h + '<div class="empty card section"><p>This workbook has no test suites.</p></div>';
     if (!pk.sum) return h + '<div class="empty card section"><p>No summary for this cycle.</p></div>';
@@ -1060,7 +1060,8 @@
       h += '<section class="card path' + (collapsed ? ' collapsed' : '') + '">' +
         '<button class="path-head" data-action="toggle-path" data-path="' + esc(p.id) + '" aria-expanded="' + !collapsed + '">' +
         '<svg class="chev" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="2"/></svg>' +
-        '<span class="grow"><span class="path-title">' + esc(p.name) + '</span>' + (meta ? '<span class="path-meta"> · ' + esc(meta) + '</span>' : '') + '</span>' +
+        // a path with no name: cases whose Feature and Sub feature are both blank (a blank bar, read out all the same)
+        '<span class="grow"><span class="path-title">' + (p.name ? esc(p.name) : '<span class="sr">No feature or sub feature</span>') + '</span>' + (meta ? '<span class="path-meta"> · ' + esc(meta) + '</span>' : '') + '</span>' +
         TR.bar(vp.counts, true) +
         '<span class="path-left' + (left ? '' : ' done') + '">' + (left ? left + ' of ' + vp.counts.total + ' left' : '✓ done') + '</span></button>';
       if (!collapsed) {
@@ -1100,7 +1101,6 @@
     var badges = [];
     if (c.testType) badges.push('<span class="pill type" title="Test type">' + esc(c.testType) + '</span>');
     if (c.retired) badges.push(pill('none', '⊘ ' + retiredLabel(c.retired), c.retired.reason || 'Struck out in the workbook'));
-    if (c.tier === 0 && !c.retired) badges.push(pill('accent', S.model.release ? 'New in ' + S.model.release : 'New'));
     if (c.tier === 1) badges.push(pill('fail', 'Failed last'));
     if (c.issues && c.issues.length) badges.push(pill('outline', c.issues.map(function (i) { return i.ref; }).join(', ')));
     var auto = autoBadge(c);
@@ -1648,9 +1648,6 @@
     });
   }
 
-  function tierHelp(id) {
-    return ['Release column matches the release in scope', 'Failed in the previous cycle', 'Everything else'][id] || '';
-  }
 
   // ---------------------------------------------------------------------------
   // Known issues
@@ -1908,7 +1905,6 @@
     { f: 'subFeature', label: 'Sub feature', col: 'subFeature', list: 'group2' },
     { f: 'testType', label: 'Test type', col: 'testType', list: 'testType' },
     { f: 'issue', label: 'Issue link', col: 'linkedIssue', always: true }, // the column is added when needed
-    { f: 'release', label: 'Release', col: 'release' },
     { f: 'testData', label: 'Test data', col: 'testData', wide: true, rows: 2 },
     { f: 'preCondition', label: 'Pre condition', col: 'preCondition', wide: true, rows: 2 },
     { f: 'expected', label: 'Expected result (one per line)', col: 'expected', wide: true, rows: 3 }
@@ -2099,7 +2095,7 @@
       '<p class="small muted">' + esc([auDate(r.startedAt), auCommit(r), r.env, auOptions(r)].filter(Boolean).join(' · ')) + '</p></div>' +
       (o.unlockedFor != null ? '<span class="pill pass">' + esc(o.unlockedFor ? 'Unlocked for ' + o.unlockedFor : 'Unlocked with your invite link') + '</span>' : '') + '</div>' +
       '<div class="kpis" style="margin-bottom:0">' +
-      auKpi(r.passRate == null ? '–' : r.passRate + '%', 'pass rate', auFrom(r.passRate, prev && prev.passRate, '%'), '', 'Passed out of passed and failed; skipped tests are left out') +
+      auKpi(r.passRate == null ? '–' : r.passRate + '%', 'pass rate', auFrom(r.passRate, prev && prev.passRate, '%'), '', 'Passed out of all tests in the run, skipped tests included') +
       auKpi(t.passed, 'passed', auFrom(t.passed, pt && pt.passed), 'pass') + auKpi(t.failed, 'failed', auFrom(t.failed, pt && pt.failed, '', true), 'fail') +
       auKpi(t.skipped, 'skipped') + auKpi(t.flaky, 'flaky', '', '', 'Passed on a retry') + '</div>' +
       '<div class="progress-wrap">' + TR.bar(auCounts(t)) + '<div class="legend"><span><span class="sym-pass">' + TR.SYM.pass + '</span> <b>' + t.passed + '</b> passed</span><span><span class="sym-fail">' + TR.SYM.fail + '</span> <b>' + t.failed + '</b> failed</span><span><span class="sym-other">' + TR.SYM.other + '</span> <b>' + t.skipped + '</b> skipped</span></div>' +
@@ -2156,7 +2152,7 @@
     // The suite and cycle are picked above; on paper, one line says what it is.
     var here = auHere(); // a workbook without an automated suite: Manual only, no switch
     var h = '<div class="report-tools no-print">' + (here ? sumSwitch(hasAuto, offTitle) : '') + '<span class="updated grow">Updated on: ' + esc(r.generatedAt) + '</span>' +
-      downloadButton('summary', '', '<span aria-hidden="true">⤓</span> Download', 'The workbook, with a Known issues sheet') + '<button data-action="print">Print / PDF</button>' +
+      downloadButton('summary', '', '<span aria-hidden="true">⤓</span> Download', 'The workbook, with a Known issues sheet and a Test Run Summary sheet') + '<button data-action="print">Print / PDF</button>' +
       (isOwner() ? '<button data-action="publish-now" title="Publish the reports to the GitHub Pages site (Setup → Publish)"' + (S.publishBusy ? ' disabled' : '') + '>Publish</button>' : '') + '</div>' +
       (here && auto && !hasAuto ? SUM_NOTE : '') +
       '<div class="print-only print-title">' + esc(String(book() || '').replace(/\.xlsx$/i, '')) + ' · ' + esc(TR.tabLabel(r.tab)) + ' · cycle ' + esc(r.cycle || '–') + ' · updated on ' + esc(r.generatedAt) + '</div>';
@@ -2580,7 +2576,7 @@
       '<p class="small muted">' + esc(meta.join(' · ')) + '</p><span class="small">' + esc(attachText(r.attach)) + '</span></div></div>';
     var pt = prev ? prev.totals : null;
     h += '<div class="kpis" style="margin-bottom:0">' +
-      auKpi(r.passRate == null ? '–' : r.passRate + '%', 'pass rate', auFrom(r.passRate, prev && prev.passRate, '%'), '', 'Passed out of passed and failed; skipped tests are left out') +
+      auKpi(r.passRate == null ? '–' : r.passRate + '%', 'pass rate', auFrom(r.passRate, prev && prev.passRate, '%'), '', 'Passed out of all tests in the run, skipped tests included') +
       auKpi(t.passed, 'passed', auFrom(t.passed, pt && pt.passed), 'pass') + auKpi(t.failed, 'failed', auFrom(t.failed, pt && pt.failed, '', true), 'fail') +
       auKpi(t.skipped, 'skipped') + auKpi(t.flaky, 'flaky', '', '', 'Passed on a retry') + '</div>' +
       '<div class="progress-wrap">' + TR.bar(auCounts(t)) + '<div class="legend"><span><span class="sym-pass">' + TR.SYM.pass + '</span> <b>' + t.passed + '</b> passed</span><span><span class="sym-fail">' + TR.SYM.fail + '</span> <b>' + t.failed + '</b> failed</span><span><span class="sym-other">' + TR.SYM.other + '</span> <b>' + t.skipped + '</b> skipped</span></div>' +
@@ -3408,7 +3404,7 @@
     return h + '</section>';
   }
 
-  /** Setup for one test case tab: the current cycle, starting a new one, the release in scope. */
+  /** Setup for one test case tab: the current cycle, and starting a new one. */
   function cycleSetup(t, ti) {
     var saved = (S.cfg && S.cfg.tabs && S.cfg.tabs[t.name]) || {};
     var headers = (t.top && t.top[t.headerRow - 1]) || [];
@@ -3430,10 +3426,6 @@
     if (!t.saved) return h + '<p class="note info fit">Save the setup first, with <b>Save</b> at the bottom of the page. Then you can start test cycles here.</p></div>';
     h += '<div class="row"><label class="sr" for="newCycle' + ti + '">New cycle name</label><input id="newCycle' + ti + '" data-bind="newCycle:' + ti + '" placeholder="New cycle, e.g. v2.20.1" value="' + esc(val('newCycle:' + ti)) + '">' +
       '<button data-action="start-cycle" data-tab="' + esc(t.name) + '" data-index="' + ti + '">Start new cycle</button><span class="small faint">Adds the two columns next to the latest cycle, with its dropdown and formatting.</span></div>';
-    if (t.columns.release) {
-      h += '<div class="row"><label for="release' + ti + '">Release in scope</label><input id="release' + ti + '" data-bind="release:' + ti + '" placeholder="e.g. 2.20.1" value="' + esc(val('release:' + ti, saved.release || '')) + '">' +
-        '<button data-action="save-release" data-tab="' + esc(t.name) + '" data-index="' + ti + '">Save</button><span class="small faint">The release you are testing. Cases whose <i>' + esc(t.columns.release) + '</i> column says it are tagged <b>New in</b> it and come first in Run. Cycles are rounds of results; a release can take several.</span></div>';
-    }
     return h + '</div>';
   }
 
@@ -3688,8 +3680,7 @@
       h += '<details class="columns"' + (openCols ? ' open' : '') + ' data-cols="' + ti + '"><summary><b>Columns</b> <span class="small muted">' + mapped + ' of ' + S.boot.fields.length + ' fields found · header row ' + esc(t.headerRow) + '</span>' +
         (problem ? ' <span class="pill other">– ' + esc(problem) + '</span>' : '') + '</summary><div class="stack" style="margin-top:10px">';
       h += '<div class="row"><label for="hr' + ti + '">Header row</label><input id="hr' + ti + '" type="text" inputmode="numeric" size="3" data-setup-tab="' + ti + '" data-key="headerRow" value="' + esc(t.headerRow) + '"' + dis + '>' +
-        '<button class="ghost" data-action="redetect" data-index="' + ti + '"' + dis + '>Detect columns again</button>' +
-        '<span class="grow"></span><label class="check"><input type="checkbox" data-setup-tab="' + ti + '" data-key="fillDown"' + (t.fillDown ? ' checked' : '') + dis + '> Blank Feature / Sub feature continues the row above</label></div>';
+        '<button class="ghost" data-action="redetect" data-index="' + ti + '"' + dis + '>Detect columns again</button></div>';
       if (!headers.length) h += '<div class="note">No headers in row ' + esc(t.headerRow) + '.</div>';
       h += '<div class="table-wrap"><table><thead><tr><th>Console field</th><th>Column in this tab</th></tr></thead><tbody>';
       S.boot.fields.forEach(function (f) {
@@ -3702,7 +3693,6 @@
         var missing = ['testedBy', 'testedOn'].filter(function (f) { return !t.columns[f]; });
         var adds = [];
         if (missing.length) adds.push('<button data-action="add-cols" data-tab="' + esc(t.name) + '" data-fields="testedBy,testedOn"' + dis + '>Add Tested by + Tested on columns</button>');
-        if (!t.columns.release) adds.push('<button data-action="add-cols" data-tab="' + esc(t.name) + '" data-fields="release"' + dis + '>Add Release column</button>');
         if (!t.columns.linkedIssue) adds.push('<button data-action="add-cols" data-tab="' + esc(t.name) + '" data-fields="linkedIssue"' + dis + '>Add Linked issue column</button>');
         if (adds.length) h += '<div class="row"><span class="small muted">Optional columns, added at the right of the table:</span>' + adds.join('') + '</div>';
       }
@@ -4086,18 +4076,6 @@
         toast('Cycle ' + label + ' started in ' + tab + '.');
         if (tab === S.tab) S.model = null;
         refreshBoot(false, tab === S.tab ? label : null);
-      });
-    },
-    'save-release': function (el) {
-      var tab = el.getAttribute('data-tab');
-      var key = 'release:' + el.getAttribute('data-index');
-      var rel = String(val(key, ((S.cfg.tabs || {})[tab] || {}).release || '')).trim();
-      queueWrite(function () { return api('api_setTabPrefs', tab, { release: rel }); }).then(function (r) {
-        if (!r.ok) { writeError(r); return; }
-        delete S.form[key];
-        if (S.cfg.tabs && S.cfg.tabs[tab]) S.cfg.tabs[tab].release = rel;
-        toast(rel ? 'Release in scope: ' + rel : 'Release cleared.');
-        if (tab === S.tab) loadTab(cycleLabel(), true); else render();
       });
     },
     'save-app': function () {

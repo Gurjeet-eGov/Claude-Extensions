@@ -364,8 +364,9 @@ for (const B of BACKENDS) {
     const s = call('api_summary', TAB).summary;
     assert.deepEqual(s.counts, { pass: 4, fail: 2, other: 1, none: 10, total: 17 }, 'retired cases leave the figures');
     assert.equal(s.retired, undefined, 'and every report');
-    const tab = (call('api_writeSummaryTab', TAB), dump(ss, 'Test Run Summary'));
-    assert.equal(tab.some((x) => x[0] === 'CMS/15'), false, 'not in the summary tab either');
+    const tab = (call('api_writeSummarySheet'), dump(ss, 'Test Run Summary'));
+    const v212 = tab.find((x) => x[0] === 'v2.12');
+    assert.deepEqual(v212.slice(0, 6).map(String), ['v2.12', '17', '4', '2', '1', '10'], 'nor in the summary sheet of a download');
 
     const back = call('api_restoreCase', base);
     assert.equal(back.ok, true, back.error);
@@ -570,20 +571,22 @@ for (const B of BACKENDS) {
     assert.notEqual(call('api_version', TAB).version, v1);
   });
 
-  test_('summary figures and the visible summary tab', async () => {
+  test_('summary figures, and the summary sheet a download carries', async () => {
     const { ss, call } = await setup();
     const s = call('api_summary', TAB);
     assert.equal(s.ok, true, s.error);
     assert.equal(s.groupLabel, 'Sub feature');
     assert.deepEqual(s.summary.counts, { pass: 4, fail: 2, other: 2, none: 10, total: 18 });
     assert.equal(s.summary.passRate, 67);
-    const w = call('api_writeSummaryTab', TAB);
+    const w = call('api_writeSummarySheet');
     assert.equal(w.ok, true, w.error);
     const tab = dump(ss, 'Test Run Summary');
     assert.equal(tab[0][0], 'Test Run Summary');
-    assert.deepEqual(tab[4].slice(0, 6), ['All cases', '18', '4', '2', '2', '10']);
-    assert.ok(tab.some((r) => r[0] === 'CMS/05' && r[2] === 'Block level missing on details page'));
-    assert.equal(call('api_writeSummaryTab', TAB).ok, true, 'can be refreshed');
+    const at = tab.findIndex((r) => r[0] === TAB);
+    assert.deepEqual(tab[at + 1].slice(0, 9).map(String), ['Cycle', 'Total', 'Pass', 'Fail', 'Other (NA, skipped)', 'Not run', 'Executed', 'Pass %', 'Fail %']);
+    assert.deepEqual(tab[at + 2].slice(0, 9).map(String), ['v2.12', '18', '4', '2', '2', '10', '44%', '67%', '33%'], 'the figures Summary shows');
+    assert.equal(call('api_writeSummarySheet').ok, true, 'can be written again');
+    assert.equal(dump(ss, 'Test Run Summary').filter((r) => r[0] === TAB).length, 1, 'over the old one, not added to it');
   });
 
   test_('KPI tab works without an ID column and with its own status words', async () => {

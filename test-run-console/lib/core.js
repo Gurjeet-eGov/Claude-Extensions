@@ -15,7 +15,7 @@ var TRCore = (function () {
   /** Logical fields the console understands, in display order. */
   var FIELDS = [
     'id', 'scenario', 'feature', 'subFeature', 'testType', 'testData',
-    'preCondition', 'expected', 'linkedIssue', 'automatedBy', 'release',
+    'preCondition', 'expected', 'linkedIssue', 'automatedBy',
     'testedBy', 'testedOn'
   ];
 
@@ -30,7 +30,6 @@ var TRCore = (function () {
     expected: 'Expected result',
     linkedIssue: 'Linked issue',
     automatedBy: 'Automated by',
-    release: 'Release',
     testedBy: 'Tested by',
     testedOn: 'Tested on'
   };
@@ -53,7 +52,6 @@ var TRCore = (function () {
     linkedIssue: ['linked issue', 'linked issues', 'issue', 'issues', 'issue ref',
       'issue story ref', 'bug', 'bug id', 'defect', 'defect id', 'jira', 'ticket'],
     automatedBy: ['automated by', 'automation', 'automation ref', 'spec', 'automated'],
-    release: ['release', 'introduced in', 'version', 'fix version', 'since release'],
     testedBy: ['tested by', 'tester', 'executed by'],
     testedOn: ['tested on', 'executed on', 'test date', 'date tested', 'execution date']
   };
@@ -324,27 +322,43 @@ var TRCore = (function () {
   /**
    * Build case objects from data rows (everything below the header row).
    * opts: { firstRow (sheet row number of rows[0]), headers, fillDown,
-   *         struck: [bool per row] (Scenario cell struck out = retired) }
+   *         struck: [bool per row] (Scenario cell struck out = retired),
+   *         merged: { feature: [bool per row], subFeature: [bool per row] } (the cell is covered by a
+   *         merged block above it) }
+   *
+   * Feature and Sub feature for grouping (group1, group2): with both columns in the tab, a blank cell
+   * stays blank unless a merged block above covers it (a Feature written once over several rows). With
+   * only one of them, a blank continues the row above (fillDown, on unless the tab was saved without).
    */
   function buildCases(rows, fields, cycles, opts) {
     opts = opts || {};
     var firstRow = opts.firstRow || 2;
     var headers = opts.headers || [];
     var extras = opts.extras || [];
-    var fillDown = opts.fillDown !== false;
+    var both = fields.feature >= 0 && fields.subFeature >= 0;
+    var fillDown = !both && opts.fillDown !== false;
+    var merged = opts.merged || {};
+    var mergedFeature = merged.feature || [];
+    var mergedSub = merged.subFeature || [];
     var struck = opts.struck || [];
     var issueLinks = opts.issueLinks || [];
     var lastFeature = '';
     var lastSub = '';
+    var aboveFeature = ''; // the last Feature / Sub feature written, for cells a merged block covers
+    var aboveSub = '';
     var cases = [];
     var seenKeys = {};
     for (var r = 0; r < rows.length; r++) {
       var row = rows[r] || [];
       var id = cell(row, fields.id).trim();
       var scenario = cell(row, fields.scenario).trim();
-      if (!id && !scenario) continue;
       var feature = cell(row, fields.feature).trim();
       var sub = cell(row, fields.subFeature).trim();
+      var g1 = feature || (mergedFeature[r] ? aboveFeature : '');
+      var g2 = sub || (mergedSub[r] ? aboveSub : '');
+      if (feature) aboveFeature = feature;
+      if (sub) aboveSub = sub;
+      if (!id && !scenario) continue;
       if (feature) { lastFeature = feature; if (!sub) lastSub = ''; }
       if (sub) lastSub = sub;
       var key = id || ('#' + hash(scenario));
@@ -358,8 +372,8 @@ var TRCore = (function () {
         sh: hash(scenario),
         feature: feature,
         subFeature: sub,
-        group1: fillDown ? (feature || lastFeature) : feature,
-        group2: fillDown ? (sub || lastSub) : sub,
+        group1: both ? g1 : fillDown ? (feature || lastFeature) : feature,
+        group2: both ? g2 : fillDown ? (sub || lastSub) : sub,
         testType: cell(row, fields.testType).trim(),
         testData: cell(row, fields.testData),
         preCondition: cell(row, fields.preCondition),
@@ -367,7 +381,6 @@ var TRCore = (function () {
         linkedIssue: '',
         issues: parseIssues(cell(row, fields.linkedIssue), issueLinks[r], opts.issueRefs),
         automatedBy: cell(row, fields.automatedBy).trim(),
-        release: cell(row, fields.release).trim(),
         testedBy: cell(row, fields.testedBy).trim(),
         testedOn: cell(row, fields.testedOn).trim(),
         statuses: cycles.map(function (cy) { return cell(row, cy.status).trim(); }),
@@ -500,29 +513,30 @@ var TRCore = (function () {
   // ---------------------------------------------------------------------------
 
   var TIERS = [
-    { id: 0, key: 'new', label: 'New in release' },
     { id: 1, key: 'failedLast', label: 'Failed last cycle' },
     { id: 2, key: 'rest', label: 'Everything else' }
   ];
 
-  function normRelease(s) {
-    return String(s == null ? '' : s).trim().toLowerCase().replace(/^v(?=\d)/, '');
-  }
-
-  /** Risk tier of a case: 0 new in release, 1 failed last cycle, 2 everything else. */
+  /** Risk tier of a case: 1 failed last cycle, 2 everything else. */
   function riskTier(c, ctx) {
     ctx = ctx || {};
-    if (ctx.release && c.release && normRelease(c.release) === normRelease(ctx.release)) return 0;
     if (ctx.prevIdx != null && ctx.prevIdx >= 0 && classifyStatus(c.statuses[ctx.prevIdx]) === 'fail') return 1;
     return 2;
   }
 
   /** Paths built without Claude: Feature, then Sub feature, in sheet order. */
-  function autoPaths(cases) {
+  /**
+   * opts.both: the tab has both a Feature and a Sub feature column. Then a path is named
+   * "Feature \u00b7 Sub feature" as written, with "\u2013" for a blank one, and is nameless when both are blank.
+   */
+  function autoPaths(cases, opts) {
+    var both = !!(opts && opts.both);
     var order = [];
     var map = {};
     cases.forEach(function (c) {
-      var name = c.group1 && c.group2 ? (c.group1 + ' \u00b7 ' + c.group2) : (c.group1 || c.group2 || 'Ungrouped');
+      var name = both
+        ? (c.group1 || c.group2 ? (c.group1 || '\u2013') + ' \u00b7 ' + (c.group2 || '\u2013') : '')
+        : c.group1 && c.group2 ? (c.group1 + ' \u00b7 ' + c.group2) : (c.group1 || c.group2 || 'Ungrouped');
       var k = normLabel(name);
       if (!map[k]) { map[k] = { id: 'auto-' + order.length, name: name, persona: '', setup: '', steps: [{ label: '', cases: [] }], source: 'auto' }; order.push(map[k]); }
       map[k].steps[0].cases.push(c.key);
@@ -638,13 +652,12 @@ var TRCore = (function () {
       preCondition: cleanText(it.preCondition, LIMITS.long),
       expected: expected,
       issue: cleanText(it.issue, 1000),
-      release: cleanText(it.release, 40),
       fromFinding: cleanText(it.fromFinding, 40),
       edgeCase: it.edgeCase === true
     };
   }
 
-  var EDITABLE = ['scenario', 'feature', 'subFeature', 'testType', 'testData', 'preCondition', 'expected', 'linkedIssue', 'release', 'automatedBy'];
+  var EDITABLE = ['scenario', 'feature', 'subFeature', 'testType', 'testData', 'preCondition', 'expected', 'linkedIssue', 'automatedBy'];
 
   /**
    * Validate a parsed reply. ctx: { caseIds: [ids], findingIds: [ids] }.
@@ -934,7 +947,6 @@ var TRCore = (function () {
     tidyText: tidyText,
     cellSafe: cellSafe,
     nextIds: nextIds,
-    normRelease: normRelease,
     riskTier: riskTier,
     autoPaths: autoPaths,
     applyPathPlan: applyPathPlan,

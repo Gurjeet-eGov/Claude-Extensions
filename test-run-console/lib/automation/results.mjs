@@ -541,10 +541,10 @@ export function totalsOf(tests) {
   return t;
 }
 
-/** Passed out of passed and failed (skipped left out, as in the manual Summary), or null. */
+/** Passed out of every test in the run (passed, failed and skipped), or null for an empty run. */
 export function passRate(totals) {
-  const n = (totals.passed || 0) + (totals.failed || 0);
-  return n ? Math.round((totals.passed / n) * 100) : null;
+  const n = (totals.passed || 0) + (totals.failed || 0) + (totals.skipped || 0);
+  return n ? Math.round(((totals.passed || 0) / n) * 100) : null;
 }
 
 export function newRunId(now = new Date()) {

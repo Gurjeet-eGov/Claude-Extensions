@@ -102,8 +102,7 @@ function tr_detectTab_(sh, top) {
     headerRow: hr0 + 1,
     columns: TRCore.columnsByHeader(headers, det.fields),
     fillDown: true,
-    cycle: cycle,
-    release: ''
+    cycle: cycle
   };
 }
 
@@ -124,13 +123,33 @@ function tr_open_(tabName, cfg) {
   cycles.forEach(function (c) { used[c.status] = true; if (c.comment >= 0) used[c.comment] = true; if (c.auto >= 0) used[c.auto] = true; });
   var extras = [];
   for (var i = 0; i < headers.length; i++) if (!used[i] && String(headers[i]).trim()) extras.push(i);
+  // With both Feature and Sub feature, a blank cell continues the row above only under a merged block
+  var both = res.fields.feature >= 0 && res.fields.subFeature >= 0;
   return {
     sheet: sh, tab: sh.getName(), cfg: cfg, tcfg: tcfg, values: values,
     headerRow: hr, headers: headers, fields: res.fields, missing: res.missing,
     cycles: cycles, extras: extras, lastRow: lastRow, lastCol: lastCol,
     struck: tr_struck_(sh, hr, lastRow, res.fields.scenario),
-    issueLinks: tr_columnLinks_(sh, hr, lastRow, res.fields.linkedIssue)
+    issueLinks: tr_columnLinks_(sh, hr, lastRow, res.fields.linkedIssue),
+    merged: both ? { feature: tr_mergedFollowers_(sh, hr, lastRow, res.fields.feature), subFeature: tr_mergedFollowers_(sh, hr, lastRow, res.fields.subFeature) } : null
   };
+}
+
+/**
+ * One flag per data row: is its cell in this column covered by a merged block that starts on a row
+ * above (a Feature written once over several rows)? Empty when the sheet can't tell.
+ */
+function tr_mergedFollowers_(sh, headerRow, lastRow, col) {
+  var n = lastRow - headerRow;
+  if (col < 0 || n <= 0) return [];
+  var range = sh.getRange(headerRow + 1, col + 1, n, 1);
+  if (typeof range.getMergedRanges !== 'function') return [];
+  var out = [];
+  range.getMergedRanges().forEach(function (mr) {
+    var last = Math.min(mr.getLastRow(), lastRow);
+    for (var r = Math.max(mr.getRow() + 1, headerRow + 1); r <= last; r++) out[r - headerRow - 1] = true;
+  });
+  return out;
 }
 
 /** The hyperlink of each data row's cell in one column ('' when none). */
@@ -153,6 +172,7 @@ function tr_cases_(m) {
     headers: m.headers,
     extras: m.extras,
     fillDown: m.tcfg.fillDown !== false,
+    merged: m.merged,
     struck: m.struck,
     issueLinks: m.issueLinks,
     issueRefs: tr_issueRefs_()
@@ -283,12 +303,12 @@ function tr_loadTab(tabName, cycleLabel) {
   var cases = tr_cases_(m);
   var ci = tr_findCycle_(m, cycleLabel, true);
   var pi = ci > 0 ? ci - 1 : -1;
-  var release = m.tcfg.release || '';
   cases.forEach(function (c) {
-    c.tier = TRCore.riskTier(c, { release: release, prevIdx: pi });
+    c.tier = TRCore.riskTier(c, { prevIdx: pi });
   });
   var plan = tr_metaGet_('paths', m.tab);
-  var info = plan ? TRCore.applyPathPlan(cases, plan) : { paths: TRCore.autoPaths(cases), unknown: [], leftover: 0 };
+  var both = m.fields.feature >= 0 && m.fields.subFeature >= 0;
+  var info = plan ? TRCore.applyPathPlan(cases, plan) : { paths: TRCore.autoPaths(cases, { both: both }), unknown: [], leftover: 0 };
   return {
     ok: true,
     tab: m.tab,
@@ -301,7 +321,6 @@ function tr_loadTab(tabName, cycleLabel) {
     cycleIdx: ci,
     prevIdx: pi,
     statusOptions: tr_statusOptions_(m, m.cycles[ci]),
-    release: release,
     cases: cases,
     paths: info.paths,
     plan: plan ? { source: 'plan', savedAt: plan.savedAt || '', savedBy: plan.savedBy || '', unknown: info.unknown, leftover: info.leftover } : { source: 'auto' },
@@ -339,8 +358,7 @@ function tr_saveSetup(setup) {
         headerRow: Math.min(Math.max(parseInt(t.headerRow, 10) || 1, 1), 50),
         columns: columns,
         fillDown: t.fillDown !== false,
-        cycle: TRCore.cleanText(t.cycle != null ? t.cycle : (prevTab.cycle || ''), 40),
-        release: TRCore.cleanText(t.release != null ? t.release : (prevTab.release || ''), 40)
+        cycle: TRCore.cleanText(t.cycle != null ? t.cycle : (prevTab.cycle || ''), 40)
       };
     });
     tr_metaPut_('config', 'global', cfg);
@@ -427,20 +445,19 @@ function tr_renameCycle(tabName, header, label) {
   });
 }
 
-/** Per-tab preferences changed from the console: current cycle, release in scope. */
+/** Per-tab preferences changed from the console: the current cycle. */
 function tr_setTabPrefs(tabName, prefs) {
   prefs = prefs || {};
   return tr_withLock_(function () {
     var cfg = tr_config_();
     if (!cfg || !cfg.tabs || !cfg.tabs[tabName]) throw tr_err_('NOT_SET_UP', 'Save Setup for this tab first.');
     if (prefs.cycle != null) cfg.tabs[tabName].cycle = TRCore.cleanText(prefs.cycle, 40);
-    if (prefs.release != null) cfg.tabs[tabName].release = TRCore.cleanText(prefs.release, 40);
     tr_metaPut_('config', 'global', cfg);
     return { ok: true };
   });
 }
 
-/** Add opt-in columns (Tested by, Tested on, Release) at the right of the table. */
+/** Add opt-in columns (Tested by, Tested on, Linked issue) at the right of the table. */
 function tr_addColumns(tabName, fields) {
   return tr_withLock_(function () {
     var cfg = tr_config_();
@@ -466,7 +483,7 @@ function tr_ensureIssueColumn_(m) {
 function tr_addColumns_(tabName, fields, cfg, save) {
   {
     var m = tr_open_(tabName, cfg);
-    var allowed = ['testedBy', 'testedOn', 'release', 'linkedIssue', 'automatedBy'];
+    var allowed = ['testedBy', 'testedOn', 'linkedIssue', 'automatedBy'];
     var add = (fields || []).filter(function (f) { return allowed.indexOf(f) >= 0 && m.fields[f] < 0; });
     if (!add.length) return { ok: true, added: [] };
     var sh = m.sheet;
@@ -819,9 +836,11 @@ function tr_startCycle(tabName, label) {
     if (tpl) {
       var sHead = String(m.headers[tpl.status]).trim();
       var cHead = tpl.comment >= 0 ? String(m.headers[tpl.comment]).trim() : '';
-      statusHeader = tpl.label ? sHead.replace(tpl.label, label) : sHead + ' / ' + label;
-      commentHeader = cHead ? (tpl.label ? cHead.replace(tpl.label, label) : cHead + ' / ' + label) : 'Comment / ' + label;
-      at = Math.max(tpl.status, tpl.comment) + 1;
+      // As renaming does: "Test Status v2.12" -> "Test Status v2.13", but "Test Status / test" (a name
+      // after a plain space needs a digit to read as a cycle)
+      statusHeader = tr_renameHeader_(sHead, tpl.label, label);
+      commentHeader = cHead ? tr_renameHeader_(cHead, tpl.label, label) : 'Comment / ' + label;
+      at = Math.max(tpl.status, tpl.comment, tpl.auto >= 0 ? tpl.auto : -1) + 1; // after its Automation column too
       sh.insertColumnsAfter(at, 2);
       var srcS = tpl.status + 1;
       var srcC = tpl.comment >= 0 ? tpl.comment + 1 : tpl.status + 1;
@@ -844,6 +863,9 @@ function tr_startCycle(tabName, label) {
       }
     }
     sh.getRange(hr, at + 1, 1, 2).setValues([[TRCore.cellSafe(statusHeader), TRCore.cellSafe(commentHeader)]]);
+    // Only a cycle Test Run reads back counts as started (a failed call leaves the workbook unsaved)
+    var after = tr_open_(tabName, cfg);
+    if (!after.cycles.some(function (c) { return c.label === label; })) throw tr_err_('BAD_INPUT', '"' + label + '" does not read as a cycle name in the column header. Try another name, for example v2.20.1.');
     cfg.tabs[tabName].cycle = label;
     tr_metaPut_('config', 'global', cfg);
     return { ok: true, label: label };
@@ -890,7 +912,6 @@ function tr_addCases_(tabName, items, cycleLabel) {
     put('testData', it.testData);
     put('preCondition', it.preCondition);
     put('expected', TRCore.formatExpected(it.expected));
-    put('release', it.release);
     if (cy && it.status) {
       if (!opts.some(function (o) { return o.value === it.status; })) throw tr_err_('BAD_STATUS', '"' + it.status + '" is not one of this column\'s values.');
       row[cy.status] = it.status;
@@ -1409,7 +1430,7 @@ function tr_buildPrompt(kind, tabName, opts) {
     });
   });
   related = related.slice(0, 80);
-  var fieldList = ['scenario', 'feature', 'subFeature', 'testType', 'testData', 'preCondition', 'expected', 'linkedIssue', 'release']
+  var fieldList = ['scenario', 'feature', 'subFeature', 'testType', 'testData', 'preCondition', 'expected', 'linkedIssue']
     .filter(function (f) { return m.fields[f] >= 0; })
     .map(function (f) { return (f === 'linkedIssue' ? 'issue' : f) + ' (' + m.headers[m.fields[f]] + ')'; });
   return {
@@ -1555,7 +1576,6 @@ function tr_summary(tabName, cycleLabel) {
     cycle: ci >= 0 ? data.cycles[ci].label : '',
     prevCycle: data.prevIdx >= 0 ? data.cycles[data.prevIdx].label : '',
     cycles: data.cycles,
-    release: data.release,
     groupLabel: hasG1 ? 'Feature' : 'Sub feature',
     generatedAt: tr_now_(),
     issueInfo: data.issueInfo,
@@ -1563,67 +1583,84 @@ function tr_summary(tabName, cycleLabel) {
   };
 }
 
-/** Write the summary into a visible "Test Run Summary" tab, so the published sheet carries it. */
-function tr_writeSummaryTab(tabName, cycleLabel) {
-  var res = tr_summary(tabName, cycleLabel);
+/**
+ * A "Test Run Summary" sheet, for downloaded copies only (the server runs this on a copy): for each
+ * test suite tab, one row per cycle that has a result, with Total, Pass, Fail, Other (NA, skipped),
+ * Not run, Executed, Pass % and Fail %, counted as Summary counts them (retired cases left out), and
+ * the cycles not started yet. A sheet of that name the workbook already has is left alone: then the
+ * summary goes into "Test Run Summary (Test Run)".
+ */
+function tr_writeSummarySheet() {
   return tr_withLock_(function () {
+    var cfg = tr_config_();
     var ss = tr_ss_();
-    var sh = ss.getSheetByName(TR_SUMMARY) || ss.insertSheet(TR_SUMMARY);
-    sh.clear();
-    var s = res.summary;
-    var W = 8;
+    var tabs = tr_manualTabs_(cfg);
+    var W = 9;
     var rows = [];
-    var marks = { header: [], section: [] };
+    var marks = { title: [], header: [], tables: [], note: [] };
     function add(cells) {
       var r = [];
-      for (var i = 0; i < W; i++) r.push(cells[i] == null ? '' : TRCore.cellSafe(cells[i]));
+      for (var i = 0; i < W; i++) r.push(cells[i] == null ? '' : (typeof cells[i] === 'number' ? cells[i] : TRCore.cellSafe(cells[i])));
       rows.push(r);
       return rows.length;
     }
-    function pct(v) { return v == null ? '-' : v + '%'; }
+    function pct(v) { return v == null ? '–' : v + '%'; }
     add(['Test Run Summary']);
-    add([res.tab + ' \u00b7 cycle ' + (res.cycle || '-') + ' \u00b7 generated ' + res.generatedAt + (tr_user_() ? ' by ' + tr_user_() : '')]);
-    add([]);
-    marks.header.push(add([res.groupLabel, 'Total', 'Pass', 'Fail', 'Other', 'Not run', 'Executed', 'Pass rate']));
-    var c = s.counts;
-    var totalRow = add(['All cases', c.total, c.pass, c.fail, c.other, c.none, pct(s.executedPct), pct(s.passRate)]);
-    s.groups.forEach(function (g) {
-      add([g.name, g.counts.total, g.counts.pass, g.counts.fail, g.counts.other, g.counts.none, pct(g.executedPct), pct(g.passRate)]);
-    });
-    var tableEnd = rows.length;
-    add([]);
-    marks.section.push(add(['Open failures (' + s.failures.length + ')']));
-    var failHeader = add(['ID', 'Scenario', 'Comment', 'Linked issue', res.groupLabel]);
-    marks.header.push(failHeader);
-    var links = [];
-    s.failures.forEach(function (f) {
-      var r = add([f.id, f.scenario, f.comment, TRCore.issueCellText(f.issues || []), f.group]);
-      var u = (f.issues || []).filter(function (i) { return i.url; })[0];
-      if (u) links.push([r, u.url]);
-    });
-    var failEnd = rows.length;
-    if (s.comparison) {
+    add([String(ss.getName()).replace(/\.xlsx$/i, '') + ' · downloaded ' + tr_now_()]);
+    tabs.forEach(function (tab) {
+      var m;
+      try { m = tr_open_(tab, cfg); } catch (e) { return; }
+      var cases = tr_cases_(m);
+      var run = [];
+      var waiting = [];
+      m.cycles.forEach(function (cy, ci) {
+        var label = cy.label || String(m.headers[cy.status] || 'Status').replace(/\s+/g, ' ').trim();
+        var s = TRCore.summarize(cases, { cycleIdx: ci });
+        var c = s.counts;
+        if (c.pass + c.fail + c.other > 0) run.push({ label: label, c: c, executedPct: s.executedPct, passRate: s.passRate });
+        else waiting.push(label);
+      });
       add([]);
-      marks.section.push(add(['Compared with ' + (res.prevCycle || 'the previous cycle')]));
-      add(['Newly failing', s.comparison.newlyFailing.length]);
-      add(['Fixed', s.comparison.fixed.length]);
-      add(['Still failing', s.comparison.stillFailing]);
+      marks.title.push(add([m.tab]));
+      if (run.length) {
+        var head = add(['Cycle', 'Total', 'Pass', 'Fail', 'Other (NA, skipped)', 'Not run', 'Executed', 'Pass %', 'Fail %']);
+        marks.header.push(head);
+        run.forEach(function (x) {
+          add([x.label, x.c.total, x.c.pass, x.c.fail, x.c.other, x.c.none, pct(x.executedPct), pct(x.passRate), pct(x.passRate == null ? null : 100 - x.passRate)]);
+        });
+        marks.tables.push([head, rows.length]);
+      }
+      if (!run.length || waiting.length) {
+        marks.note.push(add([(run.length ? '' : 'No cycle run yet. ') + (waiting.length ? 'Not started yet: ' + waiting.join(', ') : '')]));
+      }
+    });
+    if (!tabs.length) { add([]); marks.note.push(add(['This workbook has no test suites.'])); }
+    var name = TR_SUMMARY;
+    var sh = ss.getSheetByName(name);
+    if (sh) {
+      var a1 = String(sh.getRange(1, 1).getDisplayValues()[0][0] || '');
+      if (a1 === TR_SUMMARY) sh.clear(); else { name = TR_SUMMARY + ' (Test Run)'; sh = ss.getSheetByName(name); if (sh) sh.clear(); }
     }
+    sh = sh || ss.insertSheet(name);
     sh.getRange(1, 1, rows.length, W).setValues(rows);
-    links.forEach(function (l) { sh.getRange(l[0], 4).setLinkUrl(l[1]); });
-    var all = sh.getRange(1, 1, rows.length, W);
-    all.setFontFamily('Arial').setFontSize(10).setVerticalAlignment('top').setWrap(true);
+    sh.getRange(1, 1, rows.length, W).setFontFamily('Arial').setFontSize(10).setVerticalAlignment('top');
     sh.getRange(1, 1).setFontSize(14).setFontWeight('bold');
+    sh.getRange(2, 1).setFontColor('#5F6368');
+    marks.title.forEach(function (r) { sh.getRange(r, 1).setFontWeight('bold').setFontSize(11); });
     marks.header.forEach(function (r) { sh.getRange(r, 1, 1, W).setFontWeight('bold').setBackground('#C9DAF8'); });
-    marks.section.forEach(function (r) { sh.getRange(r, 1).setFontWeight('bold'); });
-    sh.getRange(totalRow, 1, 1, W).setFontWeight('bold');
-    sh.getRange(marks.header[0], 1, tableEnd - marks.header[0] + 1, W).setBorder(true, true, true, true, true, true);
-    sh.getRange(failHeader, 1, failEnd - failHeader + 1, 5).setBorder(true, true, true, true, true, true);
-    sh.getRange(marks.header[0] + 1, 3, tableEnd - marks.header[0], 1).setBackground('#E6F4EA');
-    sh.getRange(marks.header[0] + 1, 4, tableEnd - marks.header[0], 1).setBackground('#FCE8E6');
-    sh.setColumnWidth(1, 240);
-    sh.setColumnWidth(2, 320);
-    sh.setColumnWidth(3, 240);
-    return { ok: true, sheet: TR_SUMMARY, rows: rows.length };
+    marks.note.forEach(function (r) { sh.getRange(r, 1).setFontColor('#5F6368'); });
+    marks.tables.forEach(function (t) {
+      var head = t[0];
+      var last = t[1];
+      sh.getRange(head, 1, last - head + 1, W).setBorder(true, true, true, true, true, true);
+      sh.getRange(head, 2, last - head + 1, W - 1).setHorizontalAlignment('right');
+      if (last > head) {
+        sh.getRange(head + 1, 3, last - head, 1).setBackground('#E6F4EA');
+        sh.getRange(head + 1, 4, last - head, 1).setBackground('#FCE8E6');
+      }
+    });
+    sh.setColumnWidth(1, 200);
+    for (var col = 2; col <= W; col++) sh.setColumnWidth(col, col === 5 ? 130 : 80);
+    return { ok: true, sheet: name, tabs: tabs.length, rows: rows.length };
   });
 }

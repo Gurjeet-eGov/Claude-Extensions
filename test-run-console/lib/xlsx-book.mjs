@@ -297,6 +297,20 @@ class XRange {
   getColumn() { return this.col; }
   getNumRows() { return this.numRows; }
   getNumColumns() { return this.numCols; }
+  getLastRow() { return this.row + this.numRows - 1; }
+  getLastColumn() { return this.col + this.numCols - 1; }
+
+  /** The merged blocks that overlap this range, each as a range (as Sheets' getMergedRanges gives them). */
+  getMergedRanges() {
+    const out = [];
+    for (const r of Object.values(this.ws._merges || {})) {
+      const m = (r && r.model) || r || {};
+      if (!(m.top >= 1 && m.left >= 1 && m.bottom >= m.top && m.right >= m.left)) continue;
+      if (m.bottom < this.row || m.top > this.getLastRow() || m.right < this.col || m.left > this.getLastColumn()) continue;
+      out.push(new XRange(this.sheet, m.top, m.left, m.bottom - m.top + 1, m.right - m.left + 1));
+    }
+    return out;
+  }
 
   getDisplayValues() {
     const out = [];

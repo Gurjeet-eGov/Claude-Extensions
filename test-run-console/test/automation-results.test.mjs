@@ -278,8 +278,9 @@ test('comparing runs: previous run of the same suite on the same test suite; new
   assert.deepEqual(h.byTest.c1, ['pass', 'pass', 'fail']);
   assert.deepEqual(h.byTest.e1, ['none', 'none', 'fail']);
   assert.deepEqual(byFile(r3.tests).map((f) => [f.file, f.total, f.failed]), [['a.spec.ts', 1, 1], ['c.spec.ts', 1, 1], ['e.spec.ts', 1, 1], ['b.spec.ts', 1, 0], ['d.spec.ts', 1, 0]]);
-  assert.equal(passRate({ passed: 218, failed: 24, skipped: 12 }), 90, 'passed out of passed and failed');
-  assert.equal(passRate({ passed: 0, failed: 0, skipped: 3 }), null);
+  assert.equal(passRate({ passed: 218, failed: 24, skipped: 12 }), 86, 'passed out of passed, failed and skipped');
+  assert.equal(passRate({ passed: 0, failed: 0, skipped: 3 }), 0, 'an all-skipped run passed nothing');
+  assert.equal(passRate({ passed: 0, failed: 0, skipped: 0 }), null);
 });
 
 test('splitting a failure: Playwright\'s location-only message attribute is not the message', () => {

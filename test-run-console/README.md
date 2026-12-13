@@ -76,13 +76,13 @@ Five screens: **Run**, **Known issues**, **Findings**, **Summary** and **Setup**
     - Without one, it is kept as a finding until it is linked to a case. Either way it is listed here.
   - **Download** adds them to the workbook as a **Known issues** sheet: the issue (linked), title, priority, state, test cases and when it was added. The file in `sheets/` is not changed.
 - **Colour and symbol together.** ✓ pass, ✗ fail, – other, ○ not run, so results stay readable for colour-blind readers and on paper.
-- **Risk first.** Sections with cases that are new in this release, or failed last cycle, come first, and those cases are tagged.
+- **Risk first.** Sections with cases that failed last cycle come first, and those cases are tagged.
+- **Sections** are named *Feature · Sub feature* as the tab has them. With both columns in the tab, a blank cell shows as `–` (`– · Speech to text`), a row with both blank goes in a section with no name, and a Feature merged over several rows covers each of them. With only one of the two columns, a blank cell continues the row above.
 - **Cycles.** Each cycle is a pair of columns, `Test Status` and `Comment`, as your sheets already have.
   - **Setup → Workbook → Start new cycle** adds the next pair beside the last one, with the same header style, dropdown and formatting.
   - **✎** on a cycle renames it: the name changes in both its column headers (results and comments stay), and its evidence and the current-cycle setting follow. A name without a digit is written as `Test Status / name`, so it still reads as a cycle.
   - Earlier cycles stay, so you can compare. **Test cycle**, next to the test suites, switches between them.
   - **×** on a cycle in Setup removes it, to keep the workbook and the reports tidy: its two columns are deleted from the workbook, with their results. A pop-up says first that this cannot be undone (today's backup in `sheets/.testrun/backups/` still has it). The cycle leaves the Test cycle list, Summary and downloads, and the published reports at the next publish. A tab's last cycle stays.
-- **Release in scope** (Setup → Workbook, on a tab with a *Release* column) is the release you are testing, for example `2.20.1`. Cases whose Release column says it are tagged **New in 2.20.1** and come first in Run. A cycle is different: it is one round of results (a status and comment column pair), and a release can take several cycles, for example a first run and a retest.
 - **Fix cases while you run.** Under the result buttons of an open case:
   - **✎ Edit case** (or **E**) changes the scenario, pre condition, test data, expected result or test type in the workbook. An optional note is added to the cycle's comment as `Updated: …`.
   - **⧉ Duplicate of…** picks the case to keep (similar ones are suggested). This one is struck out and its comment starts with `Duplicate of CMS/12: …`.
@@ -100,7 +100,7 @@ Five screens: **Run**, **Known issues**, **Findings**, **Summary** and **Setup**
   - A finding with an issue link (a bug filed with Bug Reporter, say) takes its bug along when it is mapped to a case, by **Covered by this**, **Already covered…** or **Write up as test case**: the case gets the issue in its *Linked issue* column, is marked failed in the current cycle with `Bug #68: <title>` in its comment, and shows in Summary's Open failures. (A suite with no cycle yet only gets the link.)
   - **+ New test case** adds a case that has no finding behind it, to the test suite you pick in the form.
   - On the left: **Open** or **Done**, and a filter by test suite.
-- **Summary.** Shows when it was updated, percent executed, pass rate, a colour strip per feature, open failures with issue links (including bugs filed as findings in that suite, not in the test cases yet), and a comparison with the previous cycle. A browser refresh stays on the screen you are on. **Download** saves the workbook (with its Known issues sheet); **Print / PDF** prints it, with a title line on paper.
+- **Summary.** Shows when it was updated, percent executed, pass rate, a colour strip per feature, open failures with issue links (including bugs filed as findings in that suite, not in the test cases yet), and a comparison with the previous cycle. A browser refresh stays on the screen you are on. **Download** saves the workbook (with its Known issues and Test Run Summary sheets); **Print / PDF** prints it, with a title line on paper.
 - **Setup** has four parts, on the left: **Workbook** (each tab: what it holds, its test cycles first, then its columns, folded once saved), **Access** (your name, online access and users), **Publish** and **Media** (limits for Test Run Extension's screenshots and recordings).
   - **Save** keeps you on Setup, with a *Setup saved.* message.
   - **Delete**, next to **Cancel** and **Save** at the bottom of Setup → Workbook (the host only, here or with the admin link), removes the open workbook for everyone: the file in `sheets/` and its Test Run data (setup, findings, known issues). A pop-up says first that this cannot be undone. The daily backups in `sheets/.testrun/backups/` stay, and copies already published to GitHub stay until the next publish.
@@ -270,7 +270,10 @@ The 20 MB cap keeps every upload well under the 100 MB a Cloudflare tunnel accep
 
 For the host (on the laptop or with the admin link), **Download** (top right and on Summary) is a menu:
 
-- **Summary Report:** the workbook (.xlsx), right away, as before.
+- **Summary Report:** the workbook (.xlsx), right away, with two sheets added to the copy (the workbook itself is not changed):
+  - **Known issues:** every issue linked to a test case.
+  - **Test Run Summary:** for each test suite, one row per cycle that has results: Total, Pass, Fail, Other (NA, skipped), Not run, Executed, Pass % and Fail % (of Pass + Fail, as Summary shows them; retired cases are left out). Cycles not started yet are named under the table, and a new cycle is one more row.
+  - Teammates with an access link get the same file, and so do guests on the published site: Publish makes its Download the same way.
 - **Complete Report:** a popup with **Generate New** and **Download Existing**. Generate New makes a zip in the background, one at a time, of the workbook and the screenshots and recordings of every suite, in `Evidence/<suite>/<cycle>/<case>/`. A message says how long it will take, and **Download is ready, click here** shows at the bottom right when it is done.
   - The zip is kept for the time set in Media, then deleted from the laptop. Until then, Generate New is greyed out with **Wait for mm:ss**, and Download Existing says when it was created.
 
@@ -297,7 +300,7 @@ Bug Reporter is a separate product with its own setup: see [its README](../bug-r
 - **What changes in the workbook:**
   - the status, comment and issue cells you mark (the first issue link adds a *Linked issue* column if the tab has none);
   - case text you edit, and the strikethrough on cases you deprecate or mark as duplicates;
-  - and only when you ask: new cycle columns (and renaming or removing a cycle's columns), added rows, the optional *Release* column, and the *Test Run Summary* tab.
+  - and only when you ask: new cycle columns (and renaming or removing a cycle's columns), added rows, and the *Test Run Summary* tab.
   - *Tested by* and *Tested on* are required: **Import** adds them at the right of each test suite tab that has none (and uses them where they are already there). For a workbook added another way, Setup → Workbook has **Add Tested by + Tested on columns**.
   - an `Evidence: <file>` line in a cycle's comment, while that case has evidence from Test Run Extension.
 - **Safe saving:** each change is written to a temporary file first, which then replaces the workbook. The first save each day also keeps a copy in `sheets/.testrun/backups/` (14 days).
@@ -320,15 +323,15 @@ What leaves the computer: GitHub issue lookups and the gist (through your `gh` l
 
 ## Running a cycle well
 
-1. **Setup:** start the cycle (e.g. `v2.20.1`). If you tag cases by release, set the release in scope. Sharing? Start sharing and send the invite links.
+1. **Setup:** start the cycle (e.g. `v2.20.1`). Sharing? Start sharing and send the invite links.
 2. **Work path by path.** Stay on one login and reuse the same complaint while it moves through its states.
-3. **Take the Focus order:** new in this release first, then what failed last time.
+3. **Take the Focus order:** what failed last time first.
 4. **A failure:** paste the issue link with the result. Filing it with Bug Reporter? Tick *Also add this to Test Run* and pick the test case: it is marked failed with the link for you.
 5. **Unplanned failure:** file it with Bug Reporter with no test case picked (it becomes a finding), or note a finding by hand.
 6. **End of day:**
    1. **Findings:** write each one up, or mark it as already covered.
    2. **Known issues:** check titles and priorities.
-   3. **Summary:** print it, or **Download** the workbook (with its Known issues sheet), or publish it.
+   3. **Summary:** print it, or **Download** the workbook (with its Known issues and Test Run Summary sheets), or publish it.
 
 ## Options
 

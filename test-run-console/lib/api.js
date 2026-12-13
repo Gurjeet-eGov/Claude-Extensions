@@ -50,7 +50,7 @@ function api_usePathPlan(key) { return tr_call_(function () { return tr_usePathP
 function api_deleteInbox(key) { return tr_call_(function () { return tr_deleteInbox(key); }); }
 function api_clearPathPlan(tab) { return tr_call_(function () { return tr_clearPathPlan(tab); }); }
 function api_summary(tab, cycle) { return tr_call_(function () { return tr_summary(tab, cycle); }); }
-function api_writeSummaryTab(tab, cycle) { return tr_call_(function () { return tr_writeSummaryTab(tab, cycle); }); }
+function api_writeSummarySheet() { return tr_call_(function () { return tr_writeSummarySheet(); }); }
 function api_linkBug(req) { return tr_call_(function () { return tr_linkBug(req); }); }
 function api_listIssues() { return tr_call_(function () { return tr_listIssues(); }); }
 function api_saveIssueMeta(items) { return tr_call_(function () { return tr_saveIssueMeta(items); }); }

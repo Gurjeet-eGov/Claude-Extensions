@@ -67,12 +67,12 @@ test('Summary › Automated and the Auto badges: the latest run attached to the 
     const d = await s.cycle({ cycle: 'v2.12' });
     assert.equal(d.ok, true, d.error);
     assert.equal(d.latest.id, second.run.id, 'the newest kept run');
-    assert.deepEqual([d.latest.suiteName, d.latest.passRate, d.latest.previous.id, d.latest.previous.passRate], ['CMS Automation', 50, first.run.id, 75]);
+    assert.deepEqual([d.latest.suiteName, d.latest.passRate, d.latest.previous.id, d.latest.previous.passRate], ['CMS Automation', 40, first.run.id, 60]);
     assert.deepEqual(d.latest.changed, { newFailures: 1, stillFailing: 1, fixed: 0, flaky: 0 });
     assert.equal(d.latest.causes.length, 2, 'the top 2 causes');
     assert.match(d.latest.causes[0].tests[0], /GRO assigns/);
     assert.equal(d.latest.tests, undefined, 'a summary, not the tests');
-    assert.deepEqual(d.runs.map((r) => [r.id, r.prevPassRate]), [[second.run.id, 75], [first.run.id, null]]);
+    assert.deepEqual(d.runs.map((r) => [r.id, r.prevPassRate]), [[second.run.id, 60], [first.run.id, null]], 'the previous run\'s pass rate, skipped tests included');
     assert.equal(d.keep, 2);
     // Run's badges: CMS/01 passed, CMS/02 failed in the latest run
     assert.deepEqual(d.cases, { 'CMS/01': 'pass', 'CMS/02': 'fail' });

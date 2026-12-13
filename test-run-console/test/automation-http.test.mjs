@@ -88,12 +88,12 @@ test('link a suite, import results, read the run view\'s data, download Excel, d
     assert.equal(second.ok, true, second.error);
     assert.deepEqual(second.removed, []);
     assert.deepEqual(second.run.attach, { book: BOOK, tab: TAB, cycle: 'v2.12' });
-    assert.equal(second.run.passRate, 50);
+    assert.equal(second.run.passRate, 40, '2 passed of 5, the skipped one included');
     assert.equal(second.run.tests, undefined, 'the summary, not the tests');
 
     const list = await s.req('GET', '/api/automation');
     assert.deepEqual(list.runs.map((r) => r.id), [second.run.id, first.run.id], 'newest first');
-    assert.deepEqual([list.runs[0].prev.id, list.runs[0].prev.passRate], [first.run.id, 75], 'for "↓ from 75%"');
+    assert.deepEqual([list.runs[0].prev.id, list.runs[0].prev.passRate], [first.run.id, 60], 'for "↓ from 60%"');
     assert.equal(list.suites[0].format, 'junit');
 
     const one = await s.req('GET', `/api/automation/run?id=${second.run.id}`);

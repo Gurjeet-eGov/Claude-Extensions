@@ -130,7 +130,7 @@ function summaryPage(s) {
 <title>Test Run summary: ${esc(s.tab)}${s.cycle ? ` (${esc(s.cycle)})` : ''}</title>
 <style>${css}</style></head>
 <body><div class="app"><main>
-<div class="summary-head"><h1>${esc(s.tab)}</h1><span class="muted">${esc(s.sheetName)} · cycle ${esc(s.cycle || '–')}${s.release ? ` · release ${esc(s.release)}` : ''} · as of ${esc(s.generatedAt)}</span></div>
+<div class="summary-head"><h1>${esc(s.tab)}</h1><span class="muted">${esc(s.sheetName)} · cycle ${esc(s.cycle || '–')} · as of ${esc(s.generatedAt)}</span></div>
 ${TR.summaryHtml(s)}
 </main></div></body></html>
 `;
@@ -751,10 +751,12 @@ export function createServer({ sheetsDir = join(ROOT, 'sheets'), tunnelBin, ghPa
   }
 
   /**
-   * The workbook as people download it: a copy as saved, with a Known issues sheet added and rows
-   * grown to fit wrapped text (a Google Sheets download keeps every row one line high). Deprecated and
-   * duplicate cases stay in it, struck out, with "Deprecated: <reason>" in their comment. The file
-   * itself is not changed.
+   * The workbook as people download it: a copy as saved, with a Known issues sheet and a Test Run Summary
+   * sheet (every cycle run, per test suite) added, and rows grown to fit wrapped text (a Google Sheets
+   * download keeps every row one line high). Deprecated and duplicate cases stay in it, struck out, with
+   * "Deprecated: <reason>" in their comment. The file itself is not changed. Every download goes through
+   * here: Summary › Download, the Complete Report's workbook, and a publish's reports/<slug>.xlsx (the
+   * published site's Download, for guests too).
    */
   function downloadCopy(name, user) {
     return serial(async () => {
@@ -764,6 +766,8 @@ export function createServer({ sheetsDir = join(ROOT, 'sheets'), tunnelBin, ghPa
       rt.state.user = user || app.user;
       try {
         rt.call('api_writeIssuesSheet'); // retired cases stay, as in the workbook: struck out, the comment saying why
+        const sum = rt.call('api_writeSummarySheet'); // counted as Summary counts: retired cases left out
+        if (sum && sum.ok === false) log(`Test Run: no summary sheet in the download of ${name}: ${sum.error}`);
       } finally { current = null; }
       copy.fitRowHeights();
       return Buffer.from(await copy.toBuffer());

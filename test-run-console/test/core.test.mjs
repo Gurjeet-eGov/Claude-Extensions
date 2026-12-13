@@ -113,11 +113,63 @@ test('next IDs follow the sheet pattern and width', () => {
   assert.deepEqual(plain(TRCore.nextIds([])), ['TC-001']);
 });
 
-test('risk tier: new in release, failed last cycle, everything else', () => {
+test('risk tier: failed last cycle, everything else (a Release column no longer counts)', () => {
   const ctx = { release: 'v2.20.1', prevIdx: 0 };
-  assert.equal(TRCore.riskTier({ release: '2.20.1', statuses: ['Pass'] }, ctx), 0);
+  assert.equal(TRCore.riskTier({ release: '2.20.1', statuses: ['Pass'] }, ctx), 2);
   assert.equal(TRCore.riskTier({ release: '', statuses: ['Fail'] }, ctx), 1);
   assert.equal(TRCore.riskTier({ release: '', statuses: ['Pass'] }, ctx), 2);
+  assert.deepEqual(plain(TRCore.TIERS).map((t) => t.id), [1, 2]);
+  assert.ok(!TRCore.FIELDS.includes('release'), 'Release is not a console field any more');
+  const d = detect(['S .No', 'Scenario', 'Release', 'Test Status / v2.12']);
+  assert.ok(d.extras.includes(2), 'a Release column is an ordinary extra column');
+});
+
+test('Feature and Sub feature both in the tab: a blank cell stays blank unless a merged block covers it', () => {
+  const H = ['S .No', 'Scenario', 'Feature', 'Sub feature', 'Test Status / v2.12'];
+  const d = detect(H);
+  const rows = [
+    ['CMS/052', 'A', 'Self-serve sign-up', 'Configurator', ''],
+    ['CMS/053', 'B', 'Self-serve sign-up', 'Configurator', ''],
+    ['CMS/054', 'C', '', 'Speech to text', ''], // Feature left blank on purpose
+    ['CMS/055', 'D', 'Citizen identity', '', ''], // Sub feature left blank
+    ['CMS/056', 'E', '', '', ''], // both blank
+    ['CMS/057', 'F', 'WhatsApp', 'Chatbot', ''], // a Feature merged over this row and the next two
+    ['CMS/058', 'G', '', 'Chatbot', ''],
+    ['CMS/059', 'H', '', '', ''],
+  ];
+  const merged = { feature: [false, false, false, false, false, false, true, true], subFeature: [false, false, false, false, false, false, false, true] };
+  const cases = plain(TRCore.buildCases(rows, d.fields, d.cycles, { firstRow: 2, merged }));
+  assert.deepEqual(cases.map((c) => [c.id, c.group1, c.group2]), [
+    ['CMS/052', 'Self-serve sign-up', 'Configurator'],
+    ['CMS/053', 'Self-serve sign-up', 'Configurator'],
+    ['CMS/054', '', 'Speech to text'],
+    ['CMS/055', 'Citizen identity', ''],
+    ['CMS/056', '', ''],
+    ['CMS/057', 'WhatsApp', 'Chatbot'],
+    ['CMS/058', 'WhatsApp', 'Chatbot'],
+    ['CMS/059', 'WhatsApp', 'Chatbot'],
+  ]);
+  assert.deepEqual(cases.map((c) => [c.feature, c.subFeature]).slice(2, 4), [['', 'Speech to text'], ['Citizen identity', '']], 'the cells as written');
+  // the tab setting doesn't bring the old behaviour back when both columns are there
+  const again = plain(TRCore.buildCases(rows, d.fields, d.cycles, { firstRow: 2, fillDown: true }));
+  assert.deepEqual(again.map((c) => c.group1).slice(2, 5), ['', 'Citizen identity', '']);
+  const paths = plain(TRCore.autoPaths(cases, { both: true }));
+  assert.deepEqual(paths.map((p) => [p.name, p.steps[0].cases.length]), [
+    ['Self-serve sign-up · Configurator', 2],
+    ['– · Speech to text', 1],
+    ['Citizen identity · –', 1],
+    ['', 1],
+    ['WhatsApp · Chatbot', 3],
+  ]);
+});
+
+test('only a Sub feature column: a blank still continues the row above', () => {
+  const d = detect(['S .No', 'Scenario', 'Sub feature', 'Test Status / v2.12']);
+  const cases = plain(TRCore.buildCases([['CMS/01', 'A', 'Inbox', ''], ['CMS/02', 'B', '', '']], d.fields, d.cycles, { firstRow: 2 }));
+  assert.deepEqual(cases.map((c) => c.group2), ['Inbox', 'Inbox']);
+  assert.deepEqual(plain(TRCore.autoPaths(cases)).map((p) => p.name), ['Inbox']);
+  const off = plain(TRCore.buildCases([['CMS/01', 'A', 'Inbox', ''], ['CMS/02', 'B', '', '']], d.fields, d.cycles, { firstRow: 2, fillDown: false }));
+  assert.deepEqual(off.map((c) => c.group2), ['Inbox', ''], 'a tab saved with fill-down off keeps that');
 });
 
 test('auto paths group by Feature then Sub feature; a plan keeps its order and collects leftovers', () => {
