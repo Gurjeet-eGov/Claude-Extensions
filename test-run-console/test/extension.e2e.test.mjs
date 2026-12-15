@@ -191,7 +191,7 @@ test('Test Run Extension end to end', { skip: !chromium && 'Playwright not found
       await popup.locator('#link').fill(base);
       await popup.getByRole('button', { name: 'Sign in' }).click();
       await popup.getByRole('button', { name: 'Choose Workbook/Suite' }).waitFor();
-      await popup.getByText('Set by your test lead').waitFor();
+      await popup.getByText('Set by Admin').waitFor();
       await popup.getByText(/Video 1080p · 30 fps · up to about 1 min/).first().waitFor();
     });
 

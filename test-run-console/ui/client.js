@@ -42,6 +42,9 @@
     connect: null, // why the page could not reach a server ({ code }): the published reports are shown instead
     reportsMode: PARAMS.reports === '1', // ?reports=1: show what anyone sees on the published site
     reports: null, // the published reports: { index, data: { slug: report } }
+    rSeen: {}, // the guest page: the cycle last opened per workbook + test suite (reopened when switching back to the suite)
+    signinOpen: false, // the guest page's Sign in popup, and whether the link pasted in it was not an access link
+    linkBad: false,
     writeUp: {}, // finding key -> draft test case being written up
     covering: null, // finding key being marked as already covered
     issues: null, // Known issues: { issues, tabs, fetching, github } from the server
@@ -230,6 +233,12 @@
     start();
     setInterval(checkVersion, 10000);
     window.addEventListener('focus', checkVersion);
+    // the guest page keeps what is open in the address: Back and Forward move it
+    window.addEventListener('popstate', function () {
+      if (!S.connect && !S.reportsMode) return;
+      S.pubAuto.run = null; S.ddOpen = null; S.ddQ = ''; delete S.form.rFind;
+      render();
+    });
     // An invite link opened in a tab that already shows the console only changes the #… part.
     window.addEventListener('hashchange', function () {
       if (!/[#&]join=/.test(window.location.hash)) return;
@@ -424,8 +433,8 @@
   }
 
   function topbar() {
-    var h = '<header class="topbar' + (S.connect || S.reportsMode ? ' reports' : '') + '"><div class="topbar-row"><div class="brand"><span class="brand-mark" aria-hidden="true"></span><span class="brand-name">Test Run</span></div><span class="grow"></span>';
-    if (S.connect || S.reportsMode) return reportsTopbar(h);
+    if (S.connect || S.reportsMode) return reportsTopbar();
+    var h = '<header class="topbar"><div class="topbar-row"><div class="brand"><span class="brand-mark" aria-hidden="true"></span><span class="brand-name">Test Run</span></div><span class="grow"></span>';
     if (S.app) {
       var books = S.app.books;
       var cur = book() || '';
@@ -529,96 +538,166 @@
     return null;
   }
 
-  /** What the reports view shows now: the workbook, its report, the suite and cycle. */
+  // The guest page (signed out, or the published site): three steps, nothing chosen for the visitor.
+  // 1. Test reports: the workbooks. 2. A workbook: its test suites, each with its own cycles as pills.
+  // 3. The report. Once a workbook is chosen, the top bar's second row switches workbook, suite and cycle.
+  // What is open lives in the address (?book=…&tab=…&cycle=…), so Back and shared links work.
+
+  /** What the address asks for: { book, tab, cycle } (cycle null when none is chosen; '' is a cycle with no name). */
+  function readPick() {
+    var p = new URLSearchParams(window.location.search);
+    return { book: p.get('book') || '', tab: p.get('tab') || '', cycle: p.has('cycle') ? p.get('cycle') : null };
+  }
+
+  /** Move the guest page: a new entry in the browser's history, then draw it. */
+  function reportGo(book, tab, cycle) {
+    try {
+      var u = new URL(window.location.href);
+      ['book', 'tab', 'cycle'].forEach(function (k) { u.searchParams.delete(k); });
+      if (book) u.searchParams.set('book', book);
+      if (book && tab) u.searchParams.set('tab', tab);
+      if (book && tab && cycle != null) u.searchParams.set('cycle', cycle);
+      window.history.pushState(null, '', u.pathname + u.search + u.hash);
+    } catch (e) { /* the address stays as it is */ }
+    S.pubAuto.run = null;
+    S.ddOpen = null; S.ddQ = '';
+    delete S.form.rFind;
+    render();
+    window.scrollTo(0, 0);
+  }
+
+  /** What the guest page shows now: the workbook, its report, the suite and cycle (each null until chosen). */
   function reportPick() {
     var idx = S.reports && S.reports.index;
     if (!idx) return null;
-    var slug = val('rBook', '');
-    var w = idx.workbooks.filter(function (x) { return x.slug === slug; })[0] || idx.workbooks[0];
-    var d = reportBook(w.slug);
-    var out = { idx: idx, w: w, d: d };
-    if (!d || d.error) return out;
-    out.suites = d.suites || [];
-    var sname = val('rSuite:' + w.slug, '');
-    out.suite = out.suites.filter(function (x) { return x.tab === sname; })[0] || out.suites[0] || null;
-    out.cyc = out.suite ? val('rCycle:' + w.slug + ':' + out.suite.tab, out.suite.current) : '';
-    out.sum = out.suite ? (out.suite.summaries[out.cyc] || out.suite.summaries[out.suite.current]) : null;
+    var p = readPick();
+    // a workbook by its published slug, or by its file name (a console link, ?book=Name.xlsx)
+    var w = idx.workbooks.filter(function (x) { return x.slug === p.book || x.name === p.book; })[0] || null;
+    var out = { idx: idx, w: w, d: null, suites: [], suite: null, cyc: null, sum: null };
+    if (!w) return out;
+    out.d = reportBook(w.slug);
+    if (!out.d || out.d.error) return out;
+    out.suites = out.d.suites || [];
+    out.suite = out.suites.filter(function (x) { return x.tab === p.tab; })[0] || null;
+    if (out.suite && p.cycle != null && out.suite.cycles.indexOf(p.cycle) >= 0) {
+      out.cyc = p.cycle;
+      out.sum = out.suite.summaries[p.cycle] || null;
+      S.rSeen[w.slug + '\n' + out.suite.tab] = p.cycle; // switching back to this suite reopens this cycle
+    }
     return out;
   }
 
-  /** The top bar of the reports view: like every screen, with the workbook picker top right. */
-  function reportsTopbar(h) {
-    var pk = reportPick();
-    if (pk) {
-      var n = pk.idx.workbooks.length;
-      h += dropdown({
-        bind: 'top:rBook', id: 'rBook', cls: 'top-dd book-dd', change: 'r-book', value: pk.w.slug,
-        prefix: '<span class="dd-prefix">Workbook' + (n > 1 ? ' <span class="n">' + n + '</span>' : '') + '</span>',
-        options: pk.idx.workbooks.map(function (x) { return { value: x.slug, label: x.title }; })
-      });
+  function guestCycleName(c) { return c ? c : 'Status'; }
+
+  function closeSignin() {
+    S.signinOpen = false;
+    S.linkBad = false;
+  }
+
+  /** The top bar on the guest page: the name and Sign in; once a workbook is chosen, Workbook › Test suite › Test cycle. */
+  function reportsTopbar() {
+    var pk = S.reports ? reportPick() : null;
+    var open = S.signinOpen || S.linkBad;
+    var h = '<header class="topbar reports"><div class="topbar-row">' +
+      '<button class="brand brand-home" data-action="r-home" title="All published reports"><span class="brand-mark" aria-hidden="true"></span><span class="brand-name">Test Run</span></button>' +
+      '<span class="brand-sheet">Published reports</span><span class="grow"></span>' +
+      '<div class="signin no-print"><button data-action="signin-open" aria-haspopup="dialog" aria-expanded="' + open + '">Sign in</button>';
+    if (open) {
+      h += '<div class="signin-pop" role="dialog" aria-labelledby="signinTitle"><b id="signinTitle">Sign in to Test Run</b>' +
+        '<div class="lead">Paste the access link shared by Admin.</div>' +
+        '<div class="access-form"><label class="sr" for="inviteLink">Access link</label><input id="inviteLink" data-bind="inviteLink" placeholder="Paste your access link" autocomplete="off" value="' + esc(val('inviteLink')) + '"' +
+        (S.linkBad ? ' aria-invalid="true" aria-describedby="linkErr"' : '') + '><button class="primary" data-action="use-invite">Sign in</button></div>' +
+        (S.linkBad ? '<div class="err" id="linkErr">Invalid access link. An access link ends in #join=… : copy the whole link.</div>' : '') + '</div>';
     }
-    h += '</div>';
-    if (pk && pk.d && !pk.d.error && pk.suites.length) {
-      h += '<div class="context"><div class="context-row"><span class="ctx-label">Test suites</span><div class="ctx-tabs" role="tablist">' +
-        pk.suites.map(function (x) { var on = pk.suite && x.tab === pk.suite.tab; return '<button class="ctx-tab' + (on ? ' on' : '') + '" role="tab" aria-selected="' + on + '" data-action="r-suite" data-tab="' + esc(x.tab) + '" title="' + esc(x.tab) + '">' + esc(TR.tabLabel(x.tab)) + '</button>'; }).join('') +
-        '</div><span class="grow"></span>';
-      if (pk.suite && pk.suite.cycles.length) {
-        h += dropdown({ bind: 'top:rCycle', id: 'rCycle', cls: 'top-dd cycle-dd', change: 'r-cycle', value: pk.cyc, prefix: '<span class="dd-prefix">Test cycle</span>',
-          options: pk.suite.cycles.map(function (cl) { return { value: cl, label: cl ? 'Cycle ' + cl : 'Status' }; }) });
-      }
-      h += '</div>';
-      var c = pk.sum ? pk.sum.summary.counts : null;
-      if (c && c.total) {
-        var done = Math.round(((c.total - c.none) / c.total) * 100);
-        h += '<div class="progress-wrap">' + TR.bar(c) + TR.legend(c) + '<span class="small muted"><b>' + done + '%</b> done</span></div>';
-      }
-      h += '</div>';
+    h += '</div></div>';
+    if (pk && pk.w) {
+      var ready = pk.d && !pk.d.error;
+      // the cycle's value carries a "c:" so a cycle with no name ('') is told apart from none chosen
+      h += '<div class="topbar-row pick-bar no-print" role="group" aria-label="Choose the report">' +
+        dropdown({ bind: 'top:rBook', id: 'rBook', cls: 'top-dd book-dd', change: 'r-book', value: pk.w.slug, label: 'Workbook',
+          prefix: '<span class="dd-prefix">Workbook</span>', options: pk.idx.workbooks.map(function (x) { return { value: x.slug, label: x.title }; }) }) +
+        dropdown({ bind: 'top:rSuite', id: 'rSuite', cls: 'top-dd suite-dd', change: 'r-suite', value: pk.suite ? pk.suite.tab : '', label: 'Test suite',
+          disabled: !ready || !pk.suites.length, prefix: '<span class="dd-prefix">Test suite</span>',
+          options: pk.suites.map(function (x) { return { value: x.tab, label: TR.tabLabel(x.tab) }; }) }) +
+        dropdown({ bind: 'top:rCycle', id: 'rCycle', cls: 'top-dd cycle-dd', change: 'r-cycle', value: pk.cyc != null ? 'c:' + pk.cyc : '', label: 'Test cycle',
+          disabled: !pk.suite || !pk.suite.cycles.length, title: pk.suite ? '' : 'Choose a test suite first', prefix: '<span class="dd-prefix">Test cycle</span>',
+          options: pk.suite ? pk.suite.cycles.map(function (c) { return { value: 'c:' + c, label: guestCycleName(c) }; }) : [] }) +
+        '</div>';
     }
     return h + '</header>';
   }
 
-  /** The summary with no data (nothing is published): dashes in the figures, empty tables. */
-  function emptyReport() {
-    var none = function (cols) { return '<tr><td class="no-data" colspan="' + cols + '">No data available</td></tr>'; };
-    var kpi = function (label) { return '<div class="card kpi"><div class="v">–</div><div class="l">' + esc(label) + '</div></div>'; };
-    return '<div class="report-tools no-print"><span class="updated">Updated on: –</span><span class="grow"></span></div>' +
-      '<div class="kpis">' + kpi('executed') + kpi('pass rate (of Pass + Fail)') + kpi('failing now') + kpi('not run yet') + '</div>' +
-      '<div class="card card-pad"><div class="row" style="margin-bottom:8px"><h2>All cases</h2></div><div class="bar empty-bar"></div></div>' +
-      '<div class="section card"><div class="card-pad"><h2>By feature</h2></div><div class="table-wrap"><table><thead><tr><th>Feature</th><th style="width:30%">Progress</th><th class="num">Pass</th><th class="num">Fail</th><th class="num">Other</th><th class="num">Not run</th><th class="num">Pass rate</th></tr></thead><tbody>' + none(7) + '</tbody></table></div></div>' +
-      '<div class="section card"><div class="card-pad"><h2>Open failures</h2></div><div class="table-wrap"><table><thead><tr><th>ID</th><th>Scenario</th><th>Comment</th><th>Issue</th></tr></thead><tbody>' + none(4) + '</tbody></table></div></div>';
+  /** One line above the page, only when something needs saying. The expired link's ✕ removes it from this browser. */
+  function guestBanner(c) {
+    var code = c && c.code;
+    if (code === 'UNREACHABLE') return '<div class="banner warn" role="status"><span class="grow">Server offline, these are the last published reports.</span><button class="linkish" data-action="retry-connect">Try again</button></div>';
+    if (code === 'BAD_KEY') return '<div class="banner bad" role="status"><span class="grow">Your access link is expired, request a new one from Admin.</span>' +
+      '<button class="banner-x" data-action="forget-invite" title="Remove the expired access link from this browser" aria-label="Remove the expired access link from this browser">✕</button></div>';
+    if (code === 'SIGNED_OUT') return '<div class="banner" role="status"><span class="grow">You are signed out. These are the published reports.</span></div>';
+    return '';
   }
 
-  /** The published reports, for anyone. c: why Test Run itself is not shown (or null when asked for). */
+  /** A search box over a list longer than 8 (DESIGN.md › Dropdowns); what is typed filters as you type. */
+  function guestFind(placeholder, n) {
+    return n > 8 ? '<label class="sr" for="rFind">' + esc(placeholder) + '</label><input type="search" class="find" id="rFind" data-bind="rFind" data-live placeholder="' + esc(placeholder) + '" value="' + esc(val('rFind')) + '" autocomplete="off">' : '';
+  }
+  function guestMatch(text) { var q = String(val('rFind')).trim().toLowerCase(); return !q || String(text).toLowerCase().indexOf(q) >= 0; }
+  function guestNone(what) { return '<div class="pick-none">No ' + what + ' matches “' + esc(String(val('rFind')).trim()) + '”.</div>'; }
+
+  /** Step 1: the workbooks, a row each. */
+  function guestBooks(pk) {
+    var list = pk.idx.workbooks;
+    var rows = list.filter(function (w) { return guestMatch(w.title); });
+    return '<div class="page-head"><h1>Test reports</h1><p class="lead">Published ' + esc(pk.idx.publishedAt) + '. Choose a workbook to see its test suites.</p></div>' +
+      guestFind('Find a workbook', list.length) +
+      '<div class="card pick-list">' + rows.map(function (w) {
+        var n = (w.suites || []).length;
+        var meta = n ? plural(n, 'test suite', 'test suites') + (w.cycles != null ? ' · ' + plural(w.cycles, 'cycle', 'cycles') : '') : '';
+        return '<button class="pick-row" data-action="r-open-book" data-book="' + esc(w.slug) + '"><span class="who"><span class="name">' + esc(w.title) + '</span>' +
+          (meta ? '<span class="meta">' + meta + '</span>' : '') + '</span><span class="go" aria-hidden="true">›</span></button>';
+      }).join('') + (rows.length ? '' : guestNone('workbook')) + '</div>';
+  }
+
+  /** Step 2: the workbook's test suites, each with its own cycles; a cycle opens its report. */
+  function guestSuites(pk) {
+    if (!pk.suites.length) return '<div class="empty card section"><h3>No test suites</h3><p>This workbook has no test suites.</p></div>';
+    var rows = pk.suites.filter(function (s) { return guestMatch(TR.tabLabel(s.tab)); });
+    return '<div class="page-head"><h1>Choose a test cycle</h1><p class="lead">' + plural(pk.suites.length, 'test suite', 'test suites') + ' in this workbook, each with its own cycles.</p></div>' +
+      guestFind('Find a test suite', pk.suites.length) +
+      '<div class="card pick-list"><div class="pick-head" aria-hidden="true"><span>Test suite</span><span class="cyc-col">Test cycles</span></div>' + rows.map(function (s) {
+        var cur = s.summaries[s.current] || s.summaries[s.cycles[s.cycles.length - 1]];
+        var n = cur && cur.summary && cur.summary.counts ? cur.summary.counts.total : null;
+        var chosen = pk.suite && pk.suite.tab === s.tab;
+        return '<div class="pick-row suite-row' + (chosen ? ' chosen' : '') + '"><span class="who"><span class="name">' + esc(TR.tabLabel(s.tab)) + '</span>' +
+          (n != null ? '<span class="meta">' + plural(n, 'case', 'cases') + '</span>' : '') + '</span>' +
+          (s.cycles.length ? '<span class="cycles" role="group" aria-label="Test cycles of ' + esc(TR.tabLabel(s.tab)) + '">' + s.cycles.map(function (c) {
+            return '<button class="chip" data-action="r-open" data-tab="' + esc(s.tab) + '" data-cycle="' + esc(c) + '" title="Open ' + esc(TR.tabLabel(s.tab)) + ', cycle ' + esc(guestCycleName(c)) + '">' + esc(guestCycleName(c)) + '</button>';
+          }).join('') + '</span>' : '<span class="cycles small muted">No test cycle yet</span>') + '</div>';
+      }).join('') + (rows.length ? '' : guestNone('test suite')) + '</div>';
+  }
+
+  /** The guest page. c: why Test Run itself is not shown (or null on ?reports=1). */
   function viewReports(c) {
-    var conn = TR.conn();
-    var why = !c ? '' : {
-      UNREACHABLE: 'Your Test Run is offline right now (its host-server may be asleep or restarting). These are the last published reports.',
-      BAD_KEY: 'Your access link no longer works: ask your test lead for a new one. Meanwhile, these are the published reports.',
-      BAD_LINK: 'That is not an access link. An access link ends in #join=… : copy the whole link.',
-      SIGNED_OUT: 'You are signed out. Paste your access link to sign in again.'
-    }[c.code] || '';
-    var h = '<div class="access-card"><span class="access-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20"><circle cx="8" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 12h9M18 12v3M21 12v2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></span>' +
-      '<div class="access-text"><b>Sign in to Test Run</b><span>Paste the access link your test lead sent you.</span></div>' +
-      '<div class="access-form"><label class="sr" for="inviteLink">Access link</label><input id="inviteLink" data-bind="inviteLink" placeholder="Paste your access link" value="' + esc(val('inviteLink')) + '"><button class="primary" data-action="use-invite">Sign in</button></div>' +
-      (why || (conn.hasKey && c) ? '<div class="access-note">' + (why ? '<span class="' + (c.code === 'BAD_LINK' ? 'bad-text' : '') + '">' + esc(why) + '</span>' : '') +
-        (c && c.code === 'UNREACHABLE' ? '<button class="linkish" data-action="retry-connect">Try again</button>' : '') +
-        (conn.hasKey && c ? '<button class="linkish" data-action="forget-invite">Forget the access link kept in this browser</button>' : '') + '</div>' : '') + '</div>';
-    if (!S.reports) { loadReports(); return h + '<div class="loading section">Loading the published reports</div>'; }
+    var note = guestBanner(c);
+    var narrow = function (body) { return '<div class="guest-col">' + note + body + '</div>'; }; // steps 1 and 2: one column
+    if (!S.reports) { loadReports(); return narrow('<div class="loading section">Loading the published reports</div>'); }
     var pk = reportPick();
-    if (!pk) return h + '<div class="section">' + emptyReport() + '</div>';
-    if (!pk.d) return h + '<div class="loading section">Loading ' + esc(pk.w.title) + '</div>';
-    if (pk.d.error) return h + '<div class="banner bad section">' + esc(pk.d.error) + '</div>';
+    if (!pk) return narrow('<div class="page-head"><h1>Test reports</h1></div><div class="empty card section"><h3>Nothing is published yet</h3><p>When Admin publishes reports, they show here.</p></div>');
+    if (!pk.w) return narrow(guestBooks(pk));
+    if (!pk.d) return narrow('<div class="loading section">Loading ' + esc(pk.w.title) + '</div>');
+    if (pk.d.error) return narrow('<div class="banner bad section">' + esc(pk.d.error) + '</div>');
+    if (!pk.suite || pk.cyc == null) return narrow(guestSuites(pk));
+    // Step 3, the report: which one it is reads in the bar above (and in a heading for screen readers and on paper)
+    var h = note + '<h1 class="sr">' + esc(TR.tabLabel(pk.suite.tab)) + ', cycle ' + esc(guestCycleName(pk.cyc)) + '</h1>';
     // Manual | Automated: Manual is public; Automated shows its figures to everyone, and the rest with the visitor's invite link
     var aIdx = pubAutoIndex(), ev = pubEveryone();
-    var hasAuto = !!(pk.suite && ((aIdx && pubRunsFor(pk.w.slug).length) || (ev && ev.cycles.some(function (x) { return x.book === pk.w.slug; }))));
+    var hasAuto = !!((aIdx && pubRunsFor(pk.w.slug).length) || (ev && ev.cycles.some(function (x) { return x.book === pk.w.slug; })));
     var sw = hasAuto ? sumSwitch(true) : ''; // a workbook without automated results: Manual only, no switch
     if (hasAuto && S.sumView === 'automated') return h + '<div class="section">' + pubAutoView(pk, sw) + '</div>';
-    // The suite and cycle are picked above, so no title here; on paper, one line says what it is.
     var published = 'published ' + pk.idx.publishedAt + (pk.idx.by ? ' by ' + pk.idx.by : '');
     var tools = '<div class="report-tools no-print">' + sw + '<span class="updated grow">Updated on: ' + esc(pk.idx.publishedAt) + '</span>' + (pk.w.xlsx ? '<a class="btn" href="reports/' + encodeURIComponent(pk.w.slug) + '.xlsx" download="' + esc(pk.w.title) + '.xlsx" title="The workbook as published, with a Known issues sheet and a Test Run Summary sheet"><span aria-hidden="true">⤓</span> Download</a>' : '') +
       '<button data-action="print">Print / PDF</button></div>';
-    if (!pk.suite) return h + '<div class="empty card section"><p>This workbook has no test suites.</p></div>';
-    if (!pk.sum) return h + '<div class="empty card section"><p>No summary for this cycle.</p></div>';
+    if (!pk.sum) return h + '<div class="section">' + tools + '<div class="empty card"><p>No summary for this cycle.</p></div></div>';
     var sum = pk.sum;
     return h + '<div class="section">' + tools + '<div class="print-only print-title">' + esc(pk.w.title) + ' · ' + esc(sum.tab) + ' · cycle ' + esc(sum.cycle || '–') + ' · ' + esc(published) + '</div>' + TR.summaryHtml(sum) + '</div>';
   }
@@ -818,7 +897,7 @@
     if (S.connect || S.reportsMode) return viewReports(S.connect);
     if (S.fatal) return '<div class="banner bad"><div><b>The console could not start.</b><div class="small">' + esc(S.fatal) + '</div></div></div>';
     if (S.app && !S.app.books.length) {
-      if (!isOwner()) return '<div class="empty card"><h3>No workbooks yet</h3><p>Your test lead has not added a workbook to this Test Run yet.</p></div>';
+      if (!isOwner()) return '<div class="empty card"><h3>No workbooks yet</h3><p>Admin has not added a workbook to this Test Run yet.</p></div>';
       var pubd = S.app.published;
       return '<div class="empty card"><h3>No workbooks yet</h3>' +
         (pubd ? '<p>This copy has published data: <b>' + esc(pubd.workbooks.map(function (n) { return n.replace(/\.xlsx$/i, ''); }).join(', ')) + '</b>, published by ' + esc(pubd.by || 'someone') + ' at ' + esc(pubd.at) + '.</p><p style="margin-top:12px"><button class="primary" data-action="start-from-published">Start from the published data</button></p><p class="small faint" style="margin-top:14px">Or start fresh:</p>' : '') +
@@ -835,7 +914,7 @@
     if (S.view === 'automation') return banners + viewAutomation(); // the workbook's suites: no test suite needed
     if (!S.tab) return banners + (isOwner()
       ? '<div class="empty card"><h3>No test case tab found</h3><p>Open Setup and mark which tabs hold test cases.</p><p style="margin-top:12px"><button class="primary" data-action="view" data-view="setup">Open Setup</button></p></div>'
-      : '<div class="empty card"><h3>No test case tab yet</h3><p>Your test lead has not set up this workbook yet.</p></div>');
+      : '<div class="empty card"><h3>No test case tab yet</h3><p>Admin has not set up this workbook yet.</p></div>');
     if (S.loading && !S.model) return '<div class="loading">Loading ' + esc(S.tab) + '</div>';
     if (!S.model) return '';
     var m = S.model;
@@ -1021,7 +1100,7 @@
     if (!m.cycles.length) {
       return '<div class="empty card"><h3>This tab has no status column yet</h3>' + (isOwner()
         ? '<p>Start a cycle to add a <i>Test Status</i> and <i>Comment</i> column pair.</p><p style="margin-top:12px"><button class="primary" data-action="view" data-view="setup">Start a cycle in Setup</button></p>'
-        : '<p>Your test lead has not started a test cycle on this tab yet.</p>') + '</div>';
+        : '<p>Admin has not started a test cycle on this tab yet.</p>') + '</div>';
     }
     var f = S.filters;
     var types = distinct('testType');
@@ -2491,7 +2570,7 @@
     if (!s) {
       return withRail(auRail(''), '<div class="empty card"><h3>No automated suites yet</h3>' + (isOwner()
         ? '<p>Please add it from <button class="linkish" data-action="view" data-view="setup" data-part="automation">Setup › Automation</button></p>'
-        : '<p>Your test lead has not linked an automated suite yet, or not shared one with you.</p>') + '</div>');
+        : '<p>Admin has not linked an automated suite yet, or not shared one with you.</p>') + '</div>');
     }
     if (A.screen === 'import' && A.data.canAct) return withRail(auRail(s.id), auImport(s));
     if (A.screen === 'start' && A.data.canAct && s.workflowId) return withRail(auRail(s.id), auStart(s));
@@ -3304,13 +3383,6 @@
       render();
       if (!ok) { var t = $('teamLink'); if (t) t.select(); }
     });
-  }
-
-  function currentReportSlug() {
-    var idx = S.reports && S.reports.index;
-    if (!idx) return '';
-    var slug = val('rBook', '');
-    return (idx.workbooks.filter(function (x) { return x.slug === slug; })[0] || idx.workbooks[0]).slug;
   }
 
   function copyAdminLink(r) {
@@ -4547,6 +4619,8 @@
     'clear-result': function () { var c = S.byKey[S.selected]; if (c && c.statuses[S.model.cycleIdx]) mark(c.key, c.statuses[S.model.cycleIdx]); },
     'use-invite': function () {
       TR.useInvite(val('inviteLink')).then(function (c) {
+        if (!c.ok && c.code === 'BAD_LINK') { S.signinOpen = true; S.linkBad = true; render(); var f = $('inviteLink'); if (f) f.focus(); return; }
+        closeSignin();
         if (!c.ok) { S.connect = c; render(); return; }
         delete S.form.inviteLink;
         S.connect = null;
@@ -4555,7 +4629,17 @@
       });
     },
     'retry-connect': function () { S.connect = null; S.loading = true; render(); TR.reconnect(); start(); },
-    'forget-invite': function () { TR.forget(); S.pubAuto.unlock = {}; S.pubAuto.run = null; S.connect = { code: 'NO_SERVER' }; render(); },
+    // the expired link's ✕: the link kept in this browser is removed, and so is the message
+    'forget-invite': function () { TR.forget(); S.pubAuto.unlock = {}; S.pubAuto.run = null; S.connect = { code: 'NO_SERVER' }; closeSignin(); render(); },
+    'signin-open': function () {
+      if (S.signinOpen || S.linkBad) closeSignin(); else S.signinOpen = true;
+      render();
+      var f = $('inviteLink'); if (f) f.focus();
+    },
+    // the guest page's steps: home, a workbook, a suite's cycle (from its pill)
+    'r-home': function () { reportGo('', '', null); },
+    'r-open-book': function (el) { reportGo(el.getAttribute('data-book'), '', null); },
+    'r-open': function (el) { var pk = reportPick(); if (pk && pk.w) reportGo(pk.w.slug, el.getAttribute('data-tab'), el.getAttribute('data-cycle')); },
     'sign-out': function () {
       askConfirm({
         title: 'Sign out of Test Run in this browser?',
@@ -4643,7 +4727,6 @@
       });
     },
     'publish-now': function () { publishNow(); },
-    'r-suite': function (el) { var w = currentReportSlug(); S.form['rSuite:' + w] = el.getAttribute('data-tab'); S.pubAuto.run = null; render(); },
     'publish-get': function (el) {
       askConfirm({
         title: 'Replace the workbooks here with the published ones?',
@@ -4846,7 +4929,7 @@
       });
     },
     'pub-guest-csv': function () {
-      var pk = reportPick(), g = pk && pk.suite ? pubEveryoneData(pk.w.slug, pk.suite.tab, pk.cyc) : null;
+      var pk = reportPick(), g = pk && pk.suite && pk.cyc != null ? pubEveryoneData(pk.w.slug, pk.suite.tab, pk.cyc) : null;
       if (!g) return;
       TR.saveBlob(new Blob([everyoneCsv(g)], { type: 'text/csv;charset=utf-8' }), (pk.w.title + ' - ' + pk.suite.tab + (pk.cyc ? ' - cycle ' + pk.cyc : '') + ' - automated.csv').replace(/[\\/:*?"<>|]/g, '_'));
     },
@@ -5256,15 +5339,20 @@
     tab: function (el) { pickTab(el.value); },
     'findings-suite': function (el) { S.form.findingsSuite = el.value; render(); },
     'man-suite': function (el) { S.form['man:tab'] = el.value; render(); },
-    'r-book': function (el) { S.form.rBook = el.value; S.pubAuto.run = null; render(); },
+    // Workbook: a new workbook opens its list of test suites, nothing chosen
+    'r-book': function (el) { reportGo(el.value, '', null); },
+    // Test suite: one opened before reopens its last cycle; otherwise its row is marked and the cycle list opens to pick from
+    'r-suite': function (el) {
+      var pk = reportPick();
+      if (!pk || !pk.w) return;
+      var seen = S.rSeen[pk.w.slug + '\n' + el.value];
+      if (seen !== undefined) { reportGo(pk.w.slug, el.value, seen); return; }
+      reportGo(pk.w.slug, el.value, null);
+      S.ddOpen = 'top:rCycle';
+    },
     'r-cycle': function (el) {
-      var w = currentReportSlug();
-      var d = S.reports && S.reports.data[w];
-      var sname = val('rSuite:' + w, '');
-      var suite = d && (d.suites.filter(function (x) { return x.tab === sname; })[0] || d.suites[0]);
-      if (suite) S.form['rCycle:' + w + ':' + suite.tab] = el.value;
-      S.pubAuto.run = null;
-      render();
+      var pk = reportPick();
+      if (pk && pk.w && pk.suite && /^c:/.test(el.value)) reportGo(pk.w.slug, pk.suite.tab, el.value.slice(2));
     },
     'publish-time': function (el) { if (/^\d{2}:\d{2}$/.test(el.value)) { pubDraft().time = el.value; render(); } },
     cycle: function (el) {
@@ -5316,6 +5404,7 @@
     if (e.target.classList && e.target.classList.contains('au-link-pop')) { auLinkClose(); return; } // a click outside the Link a suite popup
     if (S.dlMenu && !e.target.closest('.dl-wrap')) { S.dlMenu = null; render(); }
     if (S.ddOpen && !e.target.closest('.multi')) { S.ddOpen = null; S.ddQ = ''; render(); }
+    if ((S.signinOpen || S.linkBad) && !e.target.closest('.signin')) { closeSignin(); render(); }
     if (S.helpOpen && !e.target.closest('.help-wrap')) setHelp(false);
     var el = e.target.closest('[data-action]');
     if (!el || el.disabled) return;
@@ -5384,6 +5473,7 @@
     var hw = document.querySelector('.help-wrap');
     if (e.key === 'Escape' && hw && (S.helpOpen || hw.matches(':hover, :focus-within'))) { setHelp(false); return; }
     if (e.key === 'Escape' && S.dlMenu) { S.dlMenu = null; render(); return; }
+    if (e.key === 'Escape' && (S.signinOpen || S.linkBad)) { closeSignin(); render(); var sb = document.querySelector('[data-action=signin-open]'); if (sb) sb.focus(); return; }
     if (e.key === 'Escape' && S.ddOpen) { var ddb = document.querySelector('.multi-btn[data-dd="' + S.ddOpen + '"]'); S.ddOpen = null; S.ddQ = ''; render(); if (ddb && ddb.id) { var nb = $(ddb.id); if (nb) nb.focus(); } return; }
     var iw = e.key === 'Escape' && document.activeElement && document.activeElement.closest && document.activeElement.closest('.info-wrap');
     if (iw) { iw.classList.add('shut'); return; } // a focused i: its tooltip hides until focus leaves
@@ -5400,6 +5490,7 @@
     var t = e.target && e.target.matches ? e.target : document.body;
     if (t.matches('input, textarea, select')) {
       if (t.id === 'cycRename' && e.key === 'Enter') { e.preventDefault(); renameCycle(); return; }
+      if (t.id === 'inviteLink' && e.key === 'Enter') { e.preventDefault(); ACTIONS['use-invite'](); return; }
       if (t.id === 'cycRename' && e.key === 'Escape') { delete S.form.cycRen; delete S.form['cycRen:label']; render(); return; }
       // a section's name, edited as text beside its bar
       if (t.hasAttribute('data-path-edit') && e.key === 'Enter') { e.preventDefault(); savePath(t.getAttribute('data-path-edit')); return; }

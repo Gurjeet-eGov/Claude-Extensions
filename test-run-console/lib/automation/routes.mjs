@@ -41,7 +41,7 @@ export function createAutomation(ctx) {
   const okJson = (obj) => ({ code: 200, json: { ok: true, ...obj } });
   const fail = (code, error, extra) => ({ code: 200, json: { ok: false, code, error, ...(extra || {}) } });
   const forbid = (error) => ({ code: 403, json: { ok: false, code: 'FORBIDDEN', error } });
-  const noAct = (person) => forbid(person.role === 'viewer' ? 'View only: you can read automated results, not import or change them.' : 'Your test lead has not let you import results or change runs.');
+  const noAct = (person) => forbid(person.role === 'viewer' ? 'View only: you can read automated results, not import or change them.' : 'Admin has not let you import results or change runs.');
   const quiet = (person) => ({ ...person, remember: false });
   const gone = () => fail('GONE', 'That run is not in Test Run any more.');
 
@@ -61,7 +61,7 @@ export function createAutomation(ctx) {
     if (!book || !tab || q.cycle == null) return { ok: false, code: 'NO_ATTACH', error: 'Choose the workbook, test suite and test cycle these results belong to.' };
     const cycle = clip(q.cycle, 60);
     if (!lib.list().some((b) => b.name === book)) return { ok: false, code: 'NO_BOOK', error: `“${book.replace(/\.xlsx$/i, '')}” is not in Test Run any more.` };
-    if (!mayOpen(person, book)) return { ok: false, code: 'FORBIDDEN', error: 'This workbook is not shared with you. Ask your test lead.' };
+    if (!mayOpen(person, book)) return { ok: false, code: 'FORBIDDEN', error: 'This workbook is not shared with you. Ask Admin.' };
     if (suite && !suiteInBook(suite, book)) return { ok: false, code: 'NOT_IN_BOOK', error: `“${suite.name}” isn't linked to “${book.replace(/\.xlsx$/i, '')}”. The host adds the workbook to the suite in Setup › Automation.` };
     const m = await callApi('api_loadTab', [tab, cycle], book, quiet(person));
     if (!m || !m.ok) return m && m.code ? { ok: false, code: m.code, error: m.error } : { ok: false, code: 'NO_TAB', error: `There is no test suite “${tab}” in that workbook.` };
@@ -151,7 +151,7 @@ export function createAutomation(ctx) {
 
   async function targets(book, person) {
     if (!lib.list().some((b) => b.name === book)) return fail('NO_BOOK', 'That workbook is not in Test Run any more.');
-    if (!mayOpen(person, book)) return forbid('This workbook is not shared with you. Ask your test lead.');
+    if (!mayOpen(person, book)) return forbid('This workbook is not shared with you. Ask Admin.');
     const boot = await callApi('api_bootstrap', [], book, quiet(person));
     if (!boot.ok) return fail(boot.code || 'ERROR', boot.error);
     const tabs = [];

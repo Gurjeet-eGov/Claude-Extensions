@@ -8,7 +8,7 @@ A Chrome extension for marking [Test Run](../) cases while you test, with a scre
 
 - **Google Chrome 116 or later** (Chromium-based browsers that load unpacked extensions, such as Brave or Edge, work too).
 - **On macOS, for recordings:** allow Chrome under **System Settings → Privacy & Security → Screen Recording** (Chrome asks the first time; restart Chrome after allowing it).
-- An **access link** from your test lead, or Test Run running on this computer.
+- An **access link** from Admin, or Test Run running on this computer.
 
 ## Install (once per computer)
 
@@ -23,7 +23,7 @@ The extension has a fixed ID (from the `key` in `manifest.json`), wherever the f
 
 ## Use it
 
-1. **Sign in:** click the button and paste the access link your test lead sent you (the host can paste `http://127.0.0.1:5178`, or their admin link). Nothing else shows until you're signed in. A View only link shows a link to the Summary instead.
+1. **Sign in:** click the button and paste the access link shared by Admin (the host can paste `http://127.0.0.1:5178`, or their admin link). Nothing else shows until you're signed in. A View only link shows a link to the Summary instead.
 2. **Choose Workbook/Suite:** opens Test Run. Pick the workbook, test suite and cycle there, and click a case. The extension shows the same, and follows as you move. **‹ ›** and the **Find test case** dropdown (type an ID or words) move within the suite. Closed and opened again, it carries on where it was (after marking, the next case), unless you picked another case in Test Run meanwhile.
 3. **Evidence (optional the first time):**
    - **Screenshot:** the page you are on, as a PNG that fits 1920×1080.
@@ -58,7 +58,7 @@ The limits (720p or 1080p at 30 fps, 20 MB a file, photos up to 1920×1080) are 
 | What you see | What to do |
 |---|---|
 | It can't reach Test Run | Is Test Run running? Through an invite link, the host must be sharing (Setup › Access). On the host's computer, use `http://127.0.0.1:5178`. |
-| "Your access link no longer works." | The host replaced or removed it. Ask your test lead for a new one. |
+| "Your access link is expired, request a new one from Admin." | The host replaced or removed it. Request a new one from Admin. |
 | **Record** shows nothing to pick, or a black video | On macOS, allow Chrome under Screen Recording (see [Before you start](#before-you-start)) and restart Chrome. |
 | A result won't change | It has evidence: add a new screenshot or recording first, or remove the old files (✕). |
 | Only a Summary link shows | Your link is View only. |

@@ -62,7 +62,7 @@ async function connect() {
     const st = await call('GET', '/api/status');
     if (!st.ok || st.app !== 'test-run') throw new Offline('That address is not a Test Run.');
     if (!st.me) {
-      await signOut('Your access link no longer works. Ask your test lead for a new one.');
+      await signOut('Your access link is expired, request a new one from Admin.');
       return;
     }
     S.me = st.me;
@@ -177,7 +177,7 @@ function render() {
 }
 
 function signInHtml() {
-  return `<div class="sign-in"><b>Sign in to Test Run</b><span class="muted">Paste the access link your test lead sent you.</span></div>
+  return `<div class="sign-in"><b>Sign in to Test Run</b><span class="muted">Paste the access link shared by Admin.</span></div>
     <label class="sr" for="link">Access link</label><input id="link" placeholder="https://…/test-run/#join=…" value="${esc(S.linkText)}" autocomplete="off">
     ${S.error ? `<div class="err">${esc(S.error)}</div>` : ''}
     <button class="primary" data-action="sign-in" ${S.busy ? 'disabled' : ''}>${S.busy ? 'Signing in…' : 'Sign in'}</button>`;
@@ -186,7 +186,7 @@ function signInHtml() {
 function limitsBox() {
   const l = S.limits;
   if (!l) return '';
-  return `<div class="box muted"><div class="lb">Set by your test lead</div>${esc(limitsLine(l))} · ${esc(l.quality)}, ${esc(l.fps)} fps<br>Photos up to ${l.photo.width}×${l.photo.height} · each file up to ${fmtBytes(l.maxBytes)}</div>`;
+  return `<div class="box muted"><div class="lb">Set by Admin</div>${esc(limitsLine(l))} · ${esc(l.quality)}, ${esc(l.fps)} fps<br>Photos up to ${l.photo.width}×${l.photo.height} · each file up to ${fmtBytes(l.maxBytes)}</div>`;
 }
 
 function chooseHtml() {
@@ -203,7 +203,7 @@ function testingHtml() {
   const done = s.cases.filter((c) => c.status).length;
   let h = `<div class="box"><div class="row"><div class="grow"><div class="lb">Workbook</div><div class="ellipsis" title="${esc(s.book)}">${esc(s.book.replace(/\.xlsx$/i, ''))}</div></div><button class="link" data-action="choose">Change</button></div>
     <div class="row" style="margin-top:4px"><div class="grow" style="flex:2"><div class="lb">Suite</div><div class="ellipsis">${esc(s.tab)}</div></div><div class="grow"><div class="lb">Cycle</div>${esc(s.cycle || 'Status')}</div><div class="muted">${done} of ${s.cases.length}</div></div></div>`;
-  if (!s.hasCycle) return `${h}<div class="warn">${esc(s.tab)} has no test cycle yet. Your test lead starts one in Setup.</div>${footer()}`;
+  if (!s.hasCycle) return `${h}<div class="warn">${esc(s.tab)} has no test cycle yet. Admin starts one in Setup.</div>${footer()}`;
   if (!s.cases.length) return `${h}<div class="muted">This suite has no test cases.</div>${footer()}`;
   const c = theCase() || s.cases[0];
   if (c.key !== S.caseKey) openCase(c.key);
@@ -269,7 +269,7 @@ async function signIn() {
   try {
     const st = await call('GET', '/api/status');
     if (!st.ok || st.app !== 'test-run') throw new Offline('That address is not a Test Run.');
-    if (!st.me) { S.conn = null; S.busy = ''; S.error = 'That access link does not work (any more). Ask your test lead for a new one.'; render(); return; }
+    if (!st.me) { S.conn = null; S.busy = ''; S.error = 'That access link does not work (any more). Request a new one from Admin.'; render(); return; }
     await saveConn();
     S.busy = '';
     S.linkText = '';

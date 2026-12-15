@@ -199,6 +199,8 @@ test('Summary › Automated, Auto badges on Run, and the published site unlockin
     page.on('pageerror', (e) => errors.push(e.message));
     return page;
   };
+  // the published report of TAB › v2.12 (the guest page picks nothing for the visitor; the address names it)
+  const REPORT = `${base}?reports=1&book=${encodeURIComponent(BOOK)}&tab=${encodeURIComponent(TAB)}&cycle=v2.12`;
   const autoOn = (p) => p.waitForFunction(() => { const b = [...document.querySelectorAll('.seg.same button')].find((x) => x.textContent === 'Automated'); return b && !b.disabled; });
   try {
     const page = await visitor(null);
@@ -246,7 +248,7 @@ test('Summary › Automated, Auto badges on Run, and the published site unlockin
 
     await t.test('published site: an invited key unlocks the automated results; the run opens read only', async () => {
       const p = await visitor(KEYS.priya);
-      await p.goto(`${base}?reports=1`);
+      await p.goto(REPORT);
       await autoOn(p);
       await p.locator('.seg.same button', { hasText: 'Automated' }).click();
       await p.locator('h2', { hasText: 'Latest run · CMS Automation' }).waitFor();
@@ -296,13 +298,13 @@ test('Summary › Automated, Auto badges on Run, and the published site unlockin
         assert.doesNotMatch(csv, /GRO assigns the complaint|Error|expect\(/, 'no test names or failure messages');
       };
       const r = await visitor(KEYS.rahul);
-      await r.goto(`${base}?reports=1`);
+      await r.goto(REPORT);
       await autoOn(r);
       await r.locator('.seg.same button', { hasText: 'Automated' }).click();
       await guestView(r);
       await r.context().close();
       const n = await visitor(null);
-      await n.goto(`${base}?reports=1`);
+      await n.goto(REPORT);
       await autoOn(n);
       await n.locator('.seg.same button', { hasText: 'Automated' }).click();
       await guestView(n);

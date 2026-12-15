@@ -217,7 +217,12 @@ The host can publish the reports to the GitHub repository, so they can be read o
 - **Before `test-run-data` existed**, publishing went to `test-run-console/published/` on `master`. Until a publish creates the branch, the Pages site reads that folder; the next publish creates the branch again. The old folder is left as it was.
 - **What the `gh` login needs** (the `repo` scope that `gh auth login` gives covers it): to write to this repository (create and force-move `test-run-data`) and to start its workflows. A ruleset or branch protection that blocks force pushes or branch creation on `test-run-data` stops publishing.
 
-**The Pages site** (`https://<owner>.github.io/<repo>/test-run/`) shows the published reports to everyone: pick the workbook (top right), the test suite and the cycle; **Download** gets that workbook as published, and **Print / PDF** prints the report. A card at the top takes an access link (**Sign in**), which opens the live Test Run. When someone's Test Run is offline, they see the published reports with a note. With nothing published, the summary shows – in its figures and *No data available* in its tables. **Preview here** in Setup → Publish shows the same from your laptop.
+**The Pages site** (`https://<owner>.github.io/<repo>/test-run/`) shows the published reports to everyone, and nothing is picked for them:
+1. **Test reports:** the workbooks, a row each. Choose one.
+2. **The workbook:** its test suites, each with its own cycles as pills. Click a cycle to open its report.
+3. **The report:** **Download** gets that workbook as published, and **Print / PDF** prints the report.
+
+Once a workbook is chosen, the top bar has **Workbook**, **Test suite** and **Test cycle** dropdowns to switch any of them. The address follows, so Back works and a link copied from the address bar opens that report. **Sign in** (top right) takes an access link and opens the live Test Run. When someone's Test Run is offline, or their access link has expired, a line above the page says so; the expired one's ✕ removes the link from that browser. With nothing published, the page says *Nothing is published yet*. **Preview here** in Setup → Publish shows the same from your laptop.
 
 ### Carrying on from a clone (hand over)
 
@@ -240,7 +245,7 @@ Test Run talks to GitHub with the host's own `gh` login (`gh auth login`), throu
 
 [Test Run Extension](extension/) is a Chrome extension for marking cases while you test, with a screenshot or a screen recording as evidence. It works with this Test Run, on the laptop or through an access link. To install it, see [its README](extension/README.md).
 
-- **Signing in:** it only asks for the access link your test lead sent (the host can paste `http://127.0.0.1:5178`, or their admin link). Nothing else shows until it is signed in. A **View only** link shows *Only view access, click here for summary*, which opens the Summary.
+- **Signing in:** it only asks for the access link shared by Admin (the host can paste `http://127.0.0.1:5178`, or their admin link). Nothing else shows until it is signed in. A **View only** link shows *Only view access, click here for summary*, which opens the Summary.
 - **What you are testing:** **Choose Workbook/Suite** opens Test Run. The workbook, suite, cycle and case you have open there are what the extension shows, and it follows as you move. **‹ ›** and the **Find test case** dropdown (type an ID or words) move within the suite. Closed and opened again, it carries on where it was (after marking, the next case), unless you picked another case in Test Run meanwhile.
 - **Results:** Pass, Fail, NA, Skip (the suite's own result values), and a comment. Marking moves on to the next case.
 - **Evidence:**
@@ -290,7 +295,7 @@ When Test Run is reachable, Bug Reporter's **Report Issue** form has a Test Run 
   - **Without one:** the bug becomes a finding in that suite, with the title, issue link, drafted Actual and Expected text and module, ready to **Write up as test case**.
   - Either way, the issue is listed in **Known issues** with the title and priority you filed it with.
 - The review screen repeats what will happen in Test Run, next to **File issue**.
-- **Settings:** Bug Reporter options → **Test Run**: the on/off switch; **Test Run address** (empty for Test Run on this computer); **Invite link** (paste the link your test lead sent; when the shared address changes, Bug Reporter finds the new one through the gist); **Check now**.
+- **Settings:** Bug Reporter options → **Test Run**: the on/off switch; **Test Run address** (empty for Test Run on this computer); **Invite link** (paste the link shared by Admin; when the shared address changes, Bug Reporter finds the new one through the gist); **Check now**.
 
 Bug Reporter is a separate product with its own setup: see [its README](../bug-reporter/README.md).
 

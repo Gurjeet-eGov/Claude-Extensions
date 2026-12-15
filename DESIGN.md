@@ -82,6 +82,13 @@ Numbers that line up (tables, KPIs) use tabular figures, and table number column
 - **Page width:** content up to 1180px; screens with a filter column up to 1720px, with a 230px sticky rail on the left.
 - **Breakpoints:** 900px (the rail stacks above the content), 760px (tighter padding; case details in one column; the case ID column hides), 360px (case badges hide).
 - **Print:** navigation, toasts and pickers are hidden; cards lose their shadow.
+- **The guest page** (signed out, or the published site) picks nothing for the visitor; it goes in three steps, and the address follows (`?book=…&tab=…&cycle=…`), so Back and a shared link work:
+  1. **Test reports:** a card listing the workbooks, a row each (`button.pick-row`: name, "3 test suites · 4 cycles", ›).
+  2. **A workbook:** "Choose a test cycle", then a row per test suite (`.pick-row.suite-row`) with its own cycles as pills (`button.chip`). Every pill looks the same: blue outline and text, a tint on hover, none filled.
+  3. **The report:** Summary's tools and the summary, with no title on screen: the top bar says which report it is.
+  - **Top bar:** the name (it goes back to step 1) and **Sign in** on the right, which opens a small popup with the access-link field. Once a workbook is chosen, a second row of three dropdowns, always in the same place: **Workbook**, **Test suite**, **Test cycle** (greyed out until a suite is chosen). A suite picked there without a cycle marks its row in step 2 (`.pick-row.chosen`, a blue edge) and opens the Test cycle list; one opened before reopens its last cycle. On a phone the three stack and the bar scrolls away.
+  - **Steps 1 and 2** sit in one column up to 860px; a list over 8 gets a search box above it, as dropdowns do.
+  - **One banner at most**, only when something needs saying: server offline (`.warn`), an expired access link (`.bad`, with a ✕ that removes the link kept in the browser, and the message), signed out.
 
 ## Components
 
@@ -112,7 +119,7 @@ Sizes: 30px high by default, 13px text, padding `5px 11px`. Round icons and icon
 **Download buttons read "⤓ Download":** the ⤓ symbol (in `<span aria-hidden="true">`), then the word Download.
 - What you get goes in the button's title or, for the host, in its menu (Summary Report, Complete Report), never in the label: "⤓ Download", not "⤓ Excel".
 - A choice that needs more words keeps the symbol first: "⤓ Download Existing".
-- Used on Summary, the published reports page and the Complete Report popup.
+- Used on Summary, the guest page's report and the Complete Report popup.
 
 **↗ Git Report** (Automation's run page, Summary › Automated, and both on the published site) opens the suite's own published report when the run gives one (its `report-link` artifact), else the run on GitHub; its title says which ("Opens the suite's published report", "Opens the run on GitHub"). It shows only when the run has one of the two; the Git report **?** comes last either way. On a run's page, **‹ Back** and the actions share one row above the title: Back on the left, the actions on the right.
 

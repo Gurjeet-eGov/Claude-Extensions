@@ -209,11 +209,11 @@ export function createServer({ sheetsDir = join(ROOT, 'sheets'), tunnelBin, ghPa
   });
 
   async function openBook(name, person) {
-    if (name && !mayOpen(person, name) && lib.list().some((b) => b.name === name)) throw err('FORBIDDEN', 'This workbook is not shared with you. Ask your test lead.');
+    if (name && !mayOpen(person, name) && lib.list().some((b) => b.name === name)) throw err('FORBIDDEN', 'This workbook is not shared with you. Ask Admin.');
     const books = booksFor(person);
     const has = (n) => n && books.some((b) => b.name === n);
     const want = has(name) ? name : has(app.last.book) ? app.last.book : books[0] && books[0].name;
-    if (!want) throw err('NO_BOOK', lib.list().length ? 'No workbook is shared with you yet. Ask your test lead.' : 'There are no workbooks yet. Put an .xlsx file in the sheets folder, or use Import.');
+    if (!want) throw err('NO_BOOK', lib.list().length ? 'No workbook is shared with you yet. Ask Admin.' : 'There are no workbooks yet. Put an .xlsx file in the sheets folder, or use Import.');
     const entry = await lib.get(want);
     if (isOwnerPerson(person) && person.remember !== false && app.last.book !== want) { // only the owner's own choice is remembered
       app.last = { book: want, tab: '', cycle: '' };
@@ -706,7 +706,7 @@ export function createServer({ sheetsDir = join(ROOT, 'sheets'), tunnelBin, ghPa
       if (existsSync(side)) files.push({ path: `${DATA}workbooks/.testrun/${basename(side)}`, content: readFileSync(side) });
       files.push({ path: `${DATA}reports/${slug}.json`, content: Buffer.from(JSON.stringify(report)) });
       files.push({ path: `${DATA}reports/${slug}.xlsx`, content: await downloadCopy(b.name) }); // the Download on the reports page
-      index.workbooks.push({ name: b.name, title, slug, suites: suites.map((x) => x.tab), xlsx: true });
+      index.workbooks.push({ name: b.name, title, slug, suites: suites.map((x) => x.tab), cycles: suites.reduce((n, x) => n + x.cycles.length, 0), xlsx: true });
       slugs[b.name] = slug;
     }
     files.push({ path: `${DATA}reports/index.json`, content: Buffer.from(JSON.stringify(index, null, 1)) });
@@ -1069,7 +1069,7 @@ export function createServer({ sheetsDir = join(ROOT, 'sheets'), tunnelBin, ghPa
       body.pageUrl && `Page: ${clip(body.pageUrl, 300)}`,
     ].filter(Boolean).join('\n');
     // The suite chosen in Bug Reporter (workbook + tab), else the one open in Test Run.
-    if (body.book && !mayOpen(person, body.book)) return { ok: false, code: 'FORBIDDEN', error: 'This workbook is not shared with you. Ask your test lead.' };
+    if (body.book && !mayOpen(person, body.book)) return { ok: false, code: 'FORBIDDEN', error: 'This workbook is not shared with you. Ask Admin.' };
     const list = (await suites(person)).suites;
     const suite = list.find((x) => x.book === body.book) || list.find((x) => x.book === app.last.book) || list[0];
     if (!suite) return { ok: false, code: 'NO_BOOK', error: 'Test Run has no workbook with test cases yet.' };
@@ -1196,7 +1196,7 @@ export function createServer({ sheetsDir = join(ROOT, 'sheets'), tunnelBin, ghPa
   /** Remove a case's screenshot or recording (kind), or both (no kind): deleted for good. */
   async function removeEvidence(body, person) {
     const book = lib.list().some((b) => b.name === body.book) ? body.book : app.last.book;
-    if (!mayOpen(person, book)) return { ok: false, code: 'FORBIDDEN', error: 'This workbook is not shared with you. Ask your test lead.' };
+    if (!mayOpen(person, book)) return { ok: false, code: 'FORBIDDEN', error: 'This workbook is not shared with you. Ask Admin.' };
     const tab = String(body.tab || '');
     const cycle = String(body.cycle || '');
     const key = String(body.key || '');
@@ -1217,7 +1217,7 @@ export function createServer({ sheetsDir = join(ROOT, 'sheets'), tunnelBin, ghPa
     const args = Array.isArray(body.args) ? body.args : [];
     const r = args[0] || {};
     const book = lib.list().some((b) => b.name === body.book) ? body.book : app.last.book;
-    if (!mayOpen(person, book)) return { ok: false, code: 'FORBIDDEN', error: 'This workbook is not shared with you. Ask your test lead.' };
+    if (!mayOpen(person, book)) return { ok: false, code: 'FORBIDDEN', error: 'This workbook is not shared with you. Ask Admin.' };
     const cycle = r.cycle || '';
     const items = book && r.tab && r.key ? Object.values(evidence.forCase(book, r.tab, cycle, r.key)) : [];
     const next = r.status == null ? null : String(r.status).trim();
@@ -1407,7 +1407,7 @@ export function createServer({ sheetsDir = join(ROOT, 'sheets'), tunnelBin, ghPa
       }
       if (req.method === 'GET' && path === '/api/evidence/file') {
         const book = url.searchParams.get('book') || '';
-        if (!mayOpen(person, book)) return json(403, { ok: false, code: 'FORBIDDEN', error: 'This workbook is not shared with you. Ask your test lead.' });
+        if (!mayOpen(person, book)) return json(403, { ok: false, code: 'FORBIDDEN', error: 'This workbook is not shared with you. Ask Admin.' });
         const files = lib.list().some((b) => b.name === book) ? evidence.forCase(book, url.searchParams.get('tab') || '', url.searchParams.get('cycle') || '', url.searchParams.get('key') || '') : {};
         const it = files[url.searchParams.get('kind')] || files.photo || files.video || null;
         if (!it || !existsSync(evidence.pathOf(book, it))) return json(404, { ok: false, code: 'NO_EVIDENCE', error: 'That attachment is not there any more.' });

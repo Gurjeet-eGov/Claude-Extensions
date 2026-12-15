@@ -638,17 +638,60 @@ html { scrollbar-gutter: stable; }
 /* The first block on a screen with a left column starts level with the column (no extra gap above it) */
 .rail-content > :first-child { margin-top: 0; }
 
-/* Published reports (for anyone): a card to open Test Run with an access link */
-.access-card { display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(260px, 440px); align-items: center; gap: 6px 14px; padding: 12px 16px; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; }
-.access-icon { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; background: var(--accent-weak); color: var(--accent); }
-.access-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.access-text span { font-size: 12.5px; color: var(--muted); }
+/* The guest page (signed out, or the published site): three steps, nothing chosen for the visitor.
+   The top bar has the name and Sign in; once a workbook is chosen, a second row: Workbook › Test suite › Test cycle. */
+button.brand-home { border: none; background: none; padding: 0; min-height: 0; color: var(--text); font: inherit; }
+button.brand-home:hover { background: none; }
+.signin { position: relative; }
+.signin-pop {
+  position: absolute; right: 0; top: calc(100% + 6px); z-index: 40; width: 380px; max-width: calc(100vw - 24px);
+  display: flex; flex-direction: column; gap: 8px; padding: 14px 16px;
+  background: var(--surface); border: 1px solid var(--border-strong); border-radius: 10px; box-shadow: 0 10px 30px rgba(0,0,0,.16);
+}
+.signin-pop .lead { font-size: 12.5px; color: var(--muted); margin: -4px 0 2px; }
+.signin-pop .err { font-size: 12.5px; color: var(--fail); }
 .access-form { display: flex; min-width: 0; }
 .access-form input { flex: 1 1 auto; min-width: 0; border-top-right-radius: 0; border-bottom-right-radius: 0; }
 .access-form input:focus-visible { outline-offset: 0; }
 .access-form button { border-top-left-radius: 0; border-bottom-left-radius: 0; margin-left: -1px; }
-.access-note { grid-column: 2 / -1; display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; color: var(--muted); }
-@media (max-width: 760px) { .access-card { grid-template-columns: auto minmax(0, 1fr); } .access-form, .access-note { grid-column: 1 / -1; } }
+.topbar.reports > .pick-bar { padding-top: 10px; border-top: 1px solid var(--border); gap: 8px; }
+.pick-bar .suite-dd { width: 260px; }
+/* the expired link's ✕: removes the link kept in this browser, and the message */
+button.banner-x { border: none; background: none; min-height: 0; width: 26px; height: 26px; padding: 0; justify-content: center; border-radius: 6px; color: var(--muted); font-size: 14px; flex: none; }
+button.banner-x:hover { background: var(--surface-2); color: var(--text); }
+/* steps 1 and 2: one column */
+.guest-col { max-width: 860px; margin: 0 auto; }
+.page-head h1 { font-size: 22px; font-weight: 650; }
+.page-head .lead { margin: 4px 0 0; color: var(--muted); font-size: 13px; }
+input.find { margin-top: 14px; width: 100%; max-width: 340px; }
+/* a list to choose from: a row per workbook, or per test suite with its cycles as pills */
+.pick-list { margin-top: 14px; overflow: hidden; }
+.pick-head, .pick-row { display: flex; align-items: center; gap: 14px; padding: 12px 16px; }
+.pick-head { padding-top: 8px; padding-bottom: 8px; background: var(--surface-2); font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+.pick-row + .pick-row, .pick-head + .pick-row { border-top: 1px solid var(--border); }
+.pick-row.chosen { background: var(--surface-2); box-shadow: inset 3px 0 0 var(--accent); } /* the suite picked above, waiting for its cycle */
+.pick-row .who { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.pick-row .name { font-weight: 650; font-size: 14px; color: var(--text); overflow-wrap: anywhere; }
+.pick-row .meta { font-size: 12px; color: var(--muted); }
+button.pick-row { width: 100%; border: none; border-radius: 0; background: var(--surface); text-align: left; font-weight: 400; justify-content: flex-start; min-height: 60px; }
+button.pick-row:hover { background: var(--accent-weak); }
+button.pick-row:focus-visible { outline-offset: -2px; }
+.pick-row .go { margin-left: auto; color: var(--accent); font-size: 20px; line-height: 1; flex: none; }
+.pick-row .cycles { margin-left: auto; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; max-width: 60%; }
+.pick-head .cyc-col { margin-left: auto; }
+/* every cycle pill looks the same (none is filled): blue outline and text, a tint on hover */
+button.chip { padding: 4px 12px; font-size: 12.5px; min-height: 0; border-radius: 999px; border: 1px solid var(--accent); background: var(--surface); color: var(--accent); font-weight: 600; white-space: nowrap; }
+button.chip:hover { background: var(--accent-weak); }
+.pick-none { padding: 18px 16px; color: var(--muted); font-size: 13px; }
+@media (max-width: 760px) {
+  .topbar.reports { position: static; } /* the three fields stack: the bar scrolls away instead of covering the page */
+  .pick-bar .book-dd, .pick-bar .suite-dd, .pick-bar .cycle-dd { width: 100%; }
+}
+@media (max-width: 640px) {
+  .pick-row.suite-row { flex-direction: column; align-items: flex-start; gap: 8px; }
+  .pick-row .cycles { margin-left: 0; justify-content: flex-start; max-width: none; }
+  .pick-head .cyc-col { display: none; }
+}
 .bad-text { color: var(--fail); }
 .note.warn { background: var(--other-bg); color: var(--other); }
 

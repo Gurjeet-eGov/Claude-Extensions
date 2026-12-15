@@ -4,7 +4,7 @@ Tools for everyday QA work on web apps: run manual test cycles as a team, collec
 
 | What | What it is | Who it's for |
 |---|---|---|
-| [**Test Run console**](test-run-console/) | A web app for manual test runs on your `.xlsx` test case workbooks. Shows what to test next, marks results with one click or one key, writes them into the workbook, and gives management a summary. One person runs it; testers and managers join with links; reports can be published for anyone to read. | Test leads, testers, managers |
+| [**Test Run console**](test-run-console/) | A web app for manual test runs on your `.xlsx` test case workbooks. Shows what to test next, marks results with one click or one key, writes them into the workbook, and gives management a summary. One person runs it; testers and managers join with links; reports can be published for anyone to read. | Admins, testers, managers |
 | [**Test Run Extension**](test-run-console/extension/) | A Chrome extension that works with the console: mark the case you're testing from the toolbar, with a screenshot or a screen recording as evidence. | Testers using Test Run |
 | [**Bug Reporter**](bug-reporter/) | A Chrome extension and a small local helper, on its own. Record while you test, halt on a defect, and file a GitHub issue with a screenshot, a trimmed video, the failing API calls and the project board fields; Claude writes the description. Also re-tests existing issues and tracks missing localizations. | Anyone filing bugs |
 

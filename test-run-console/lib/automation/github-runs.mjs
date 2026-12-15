@@ -239,7 +239,7 @@ export function createGithubRuns(ctx) {
   const okJson = (obj) => ({ code: 200, json: { ok: true, ...obj } });
   const fail = (code, error, extra) => ({ code: 200, json: { ok: false, code, error, ...(extra || {}) } });
   const forbid = (error) => ({ code: 403, json: { ok: false, code: 'FORBIDDEN', error } });
-  const noRuns = (person) => forbid(person.role === 'viewer' ? 'View only: you can read automated results, not start runs or import them.' : 'Your test lead has not let you start runs or import results for this suite.');
+  const noRuns = (person) => forbid(person.role === 'viewer' ? 'View only: you can read automated results, not start runs or import them.' : 'Admin has not let you start runs or import results for this suite.');
   const withRate = (m) => (m ? { ...m, passRate: passRate(m.totals) } : null);
   const ownerAs = (name) => ({ role: 'owner', name: name || 'Test Run', local: false, remember: false });
   const repoOf = (full) => {
@@ -385,7 +385,7 @@ export function createGithubRuns(ctx) {
   function runnable(id, person) {
     const suite = store.suite(String(id || ''));
     if (!suite || !maySeeSuite(person, suite.id)) throw err('NO_SUITE', 'That suite is not linked any more.');
-    if (!mayStartRuns(person, suite.id)) throw err('FORBIDDEN', person.role === 'viewer' ? 'View only: you can read automated results, not start runs or import them.' : 'Your test lead has not let you start runs or import results for this suite.');
+    if (!mayStartRuns(person, suite.id)) throw err('FORBIDDEN', person.role === 'viewer' ? 'View only: you can read automated results, not start runs or import them.' : 'Admin has not let you start runs or import results for this suite.');
     if (!suite.repo || !suite.workflowId) throw err('NOT_LINKED', `“${suite.name}” isn't linked to a GitHub workflow yet. Link it in ✎ Edit.`);
     return { suite, ...repoOf(suite.repo) };
   }
@@ -757,7 +757,7 @@ export function createGithubRuns(ctx) {
   async function cancel(body, person) {
     const job = findJob(String(body.id || ''));
     if (!job || !seesJob(person, job)) throw err('GONE', 'That run is not going any more.');
-    if (!mayStartRuns(person, job.suiteId)) throw err('FORBIDDEN', 'Your test lead has not let you start or cancel runs for this suite.');
+    if (!mayStartRuns(person, job.suiteId)) throw err('FORBIDDEN', 'Admin has not let you start or cancel runs for this suite.');
     if (!ACTIVE.has(job.state) || job.state === 'importing') throw err('DONE', 'That run has already finished.');
     job.cancelWanted = true;
     if (job.githubRunId) {

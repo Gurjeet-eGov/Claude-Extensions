@@ -243,7 +243,7 @@ test('console end to end in a browser', { skip: !chromium && 'Playwright not fou
       mate.on('pageerror', (e) => errors.push(e.message));
       try {
         await mate.goto(hosted);
-        await mate.locator('.access-card', { hasText: 'Sign in to Test Run' }).waitFor();
+        await mate.locator('.topbar [data-action=signin-open]').waitFor();
         await api('/api/team', { enabled: true, mode: 'fixed', fixedUrl: base.replace(/\/$/, ''), hostedUrl: hosted });
         await api('/api/call/api_addColumns', { book: BOOK, args: [TAB, ['testedBy']] });
         const inv = await api('/api/team/people', { name: 'John Doe (QA)', role: 'tester' });
@@ -274,9 +274,9 @@ test('console end to end in a browser', { skip: !chromium && 'Playwright not fou
         await mate.locator('.user-btn').hover();
         await mate.locator('.user-pop [data-action=sign-out]').click();
         await mate.locator('#modal [data-action=confirm-yes]', { hasText: 'Sign out' }).click();
-        await mate.locator('.access-card', { hasText: 'You are signed out' }).waitFor();
+        await mate.locator('.banner', { hasText: 'You are signed out' }).waitFor();
         await mate.reload();
-        await mate.locator('.access-card', { hasText: 'Sign in to Test Run' }).waitFor();
+        await mate.locator('.topbar [data-action=signin-open]').waitFor();
         assert.equal(await mate.locator('.user-btn').count(), 0, 'still signed out after a reload');
         await mate.goto(inv.link);
         await mate.locator('.user-btn', { hasText: 'John Doe (QA)' }).waitFor();
@@ -348,7 +348,11 @@ test('console end to end in a browser', { skip: !chromium && 'Playwright not fou
         await mate.locator('.kpi', { hasText: 'executed' }).waitFor();
         await api('/api/team/people/remove', { id: (await fetch(base + 'api/team', { headers: { 'X-Test-Run': '1' } }).then((x) => x.json())).people.find((p) => p.name === 'Manager').id });
         await mate.reload();
-        await mate.locator('.access-card', { hasText: 'Your access link no longer works' }).waitFor();
+        await mate.locator('.banner', { hasText: 'Your access link is expired, request a new one from Admin.' }).waitFor();
+        // its ✕ removes the link kept in this browser, and the message
+        await mate.locator('.banner [data-action=forget-invite]').click();
+        assert.equal(await mate.locator('.banner').count(), 0);
+        assert.equal(await mate.evaluate(() => localStorage.getItem('testrun.connection')), null);
       } finally {
         await mate.close();
         pages.close();
@@ -604,32 +608,48 @@ test('console end to end in a browser', { skip: !chromium && 'Playwright not fou
       visitor.on('pageerror', (e) => errors.push(e.message));
       try {
         await visitor.goto(hosted);
-        await visitor.locator('.access-card', { hasText: 'Sign in to Test Run' }).waitFor();
-        await visitor.locator('.topbar #rBook > .grow', { hasText: 'CMS Sign Off (sample)' }).waitFor();
+        // Nothing is chosen for the visitor: the workbooks first, then a workbook's suites with their own cycles
+        await visitor.locator('main h1', { hasText: 'Test reports' }).waitFor();
         assert.equal(await visitor.locator('.topbar .nav').count(), 0, 'no screen tabs without an access link');
-        assert.equal(await visitor.locator('.rail-content h1, main h1').count(), 0, 'no second title: the suite is picked above');
+        assert.equal(await visitor.locator('.kpi').count(), 0, 'no report until one is chosen');
+        assert.equal(await visitor.locator('.pick-bar').count(), 0, 'no Workbook › Test suite › Test cycle row before a workbook');
+        await visitor.locator('.pick-row', { hasText: 'CMS Sign Off (sample)' }).click();
+        await visitor.locator('main h1', { hasText: 'Choose a test cycle' }).waitFor();
+        await visitor.locator('.topbar #rBook > .grow', { hasText: 'CMS Sign Off (sample)' }).waitFor();
+        assert.ok(await visitor.locator('.topbar #rCycle').isDisabled(), 'no cycle before a suite');
+        assert.equal(await visitor.locator('.chip.on').count(), 0, 'every cycle pill looks the same');
+        await visitor.locator(`.chip[data-tab="${TAB}"]`).first().click();
         await visitor.locator('.report-tools .updated', { hasText: /^Updated on: / }).waitFor();
-        await visitor.locator('.topbar #rCycle').waitFor();
         const dl = visitor.locator('.report-tools a[download]', { hasText: 'Download' });
         assert.match(await dl.getAttribute('href'), /^reports\/.+\.xlsx$/);
         const [download] = await Promise.all([visitor.waitForEvent('download'), dl.click()]);
         assert.match(download.suggestedFilename(), /^CMS Sign Off \(sample\)\.xlsx$/);
         assert.equal(await visitor.getByText('Back to Test Run').count(), 0);
         await visitor.locator('.kpi', { hasText: 'executed' }).waitFor();
-        await visitor.locator('.ctx-tab', { hasText: 'CMS 2.20.1 Features' }).click();
-        await visitor.locator('.ctx-tab.on', { hasText: 'CMS 2.20.1 Features' }).waitFor();
+        // Another suite from the top bar: its cycle list opens to pick from, then its report; Back goes a step back
+        await visitor.locator('.topbar #rSuite').click();
+        await visitor.locator('.multi-pop .dd-item', { hasText: 'CMS 2.20.1 Features' }).click();
+        await visitor.locator('[data-dd="top:rCycle"] .multi-pop .dd-item').first().click();
         await visitor.locator('.kpi', { hasText: 'executed (3 of 7)' }).waitFor();
+        await visitor.goBack();
+        await visitor.locator('main h1', { hasText: 'Choose a test cycle' }).waitFor();
         // A link whose Test Run is offline: the published reports, and a note
         const api = (path, body) => fetch(base + path.slice(1), { method: 'POST', headers: { 'X-Test-Run': '1', 'content-type': 'application/json' }, body: JSON.stringify(body) }).then((x) => x.json());
         await visitor.goto(`${hosted}#join=${'k'.repeat(32)}&server=${encodeURIComponent('http://127.0.0.1:9')}`);
-        await visitor.locator('.access-card', { hasText: 'Your Test Run is offline' }).waitFor();
-        await visitor.locator(`.ctx-tab[data-tab="${TAB}"]`).click();
+        await visitor.locator('.banner', { hasText: 'Server offline, these are the last published reports.' }).waitFor();
+        await visitor.locator('.pick-row', { hasText: 'CMS Sign Off (sample)' }).click();
+        await visitor.locator(`.chip[data-tab="${TAB}"]`).first().click();
         await visitor.locator('.kpi', { hasText: 'executed' }).waitFor();
         // Pasting a working access link opens Test Run
         await api('/api/team', { enabled: true, mode: 'fixed', fixedUrl: base.replace(/\/$/, '') });
         const inv = await api('/api/team/people', { name: 'Visitor', role: 'viewer' });
+        // Sign in, top right: a link that is not an access link says so; a working one opens Test Run
+        await visitor.locator('.topbar [data-action=signin-open]').click();
+        await visitor.locator('#inviteLink').fill('https://example.org/not-a-link');
+        await visitor.locator('#inviteLink').press('Enter');
+        await visitor.locator('.signin-pop .err', { hasText: 'Invalid access link. An access link ends in #join=' }).waitFor();
         await visitor.locator('#inviteLink').fill(inv.link.replace(/^https?:\/\/[^/]+\//, hosted));
-        await visitor.getByRole('button', { name: 'Sign in', exact: true }).click();
+        await visitor.locator('.signin-pop').getByRole('button', { name: 'Sign in', exact: true }).click();
         await visitor.locator('.user-btn[title="Visitor · View only"]').waitFor();
         await visitor.locator('.nav [data-view=issues]').click();
         await visitor.locator('.section-head h2', { hasText: 'Known issues' }).waitFor();
@@ -641,14 +661,13 @@ test('console end to end in a browser', { skip: !chromium && 'Playwright not fou
       }
       // The host can preview what anyone sees, from the laptop
       const preview = await browser.newPage();
-      await preview.goto(`${base}?reports=1`);
-      await preview.locator('.access-card').waitFor();
+      await preview.goto(`${base}?reports=1&book=${encodeURIComponent(BOOK)}&tab=${encodeURIComponent(TAB)}&cycle=v2.12`);
       await preview.locator('.kpi', { hasText: 'executed' }).waitFor();
       await preview.close();
       await page.locator('.nav [data-view=run]').click();
     });
 
-    await t.test('Publish: other choices save at once; with nothing ticked the reports come down and the page shows no data', async () => {
+    await t.test('Publish: other choices save at once; with nothing ticked the reports come down and the page says nothing is published', async () => {
       await page.locator('.nav [data-view=setup]').click();
       await page.locator('[data-action=setup-part][data-part=publish]').click();
       const save = page.locator('[data-action=publish-save]');
@@ -666,9 +685,8 @@ test('console end to end in a browser', { skip: !chromium && 'Playwright not fou
       assert.deepEqual(Object.keys(gh.readRepo('test-run-data').files), ['reports/index.json']);
       const preview = await browser.newPage();
       await preview.goto(`${base}?reports=1`);
-      await preview.locator('.report-tools .updated', { hasText: 'Updated on: –' }).waitFor();
-      assert.deepEqual(await preview.locator('.kpi .v').allTextContents(), ['–', '–', '–', '–']);
-      assert.equal(await preview.locator('td.no-data', { hasText: 'No data available' }).count(), 2);
+      await preview.locator('.empty h3', { hasText: 'Nothing is published yet' }).waitFor();
+      assert.equal(await preview.locator('.kpi').count(), 0);
       await preview.close();
       await page.locator('.nav [data-view=run]').click();
     });

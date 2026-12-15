@@ -202,7 +202,7 @@ export async function cycleRoute(ctx, store, url, person, keep) {
   const cycle = clip(url.searchParams.get('cycle'), 60);
   if (!book || !tab) return { code: 200, json: { ok: false, code: 'NO_ATTACH', error: 'Choose the workbook, test suite and test cycle.' } };
   if (!ctx.lib.list().some((b) => b.name === book)) return { code: 200, json: { ok: false, code: 'NO_BOOK', error: 'That workbook is not in Test Run any more.' } };
-  if (!ctx.mayOpen(person, book)) return { code: 403, json: { ok: false, code: 'FORBIDDEN', error: 'This workbook is not shared with you. Ask your test lead.' } };
+  if (!ctx.mayOpen(person, book)) return { code: 403, json: { ok: false, code: 'FORBIDDEN', error: 'This workbook is not shared with you. Ask Admin.' } };
   const attach = { book, tab, cycle };
   const index = store.index();
   const metas = cycleRunsOf(index, attach).filter((m) => canSeeSuite(person, m.suiteId) && suiteInBook(store.suite(m.suiteId), attach.book));

@@ -88,6 +88,9 @@ test('publish: the host ticks workbooks, confirms once; the first publish create
     const index = json(f['reports/index.json']);
     assert.deepEqual(index.workbooks.map((w) => [w.name, w.slug, w.xlsx]), [[BOOK, slug, true]]);
     const report = json(f[`reports/${slug}.json`]);
+    // the guest page's list of workbooks says how many suites and cycles each has
+    assert.deepEqual(index.workbooks[0].suites, report.suites.map((x) => x.tab));
+    assert.equal(index.workbooks[0].cycles, report.suites.reduce((n, x) => n + x.cycles.length, 0));
     const suite = report.suites.find((x) => x.tab === TAB);
     assert.equal(suite.current, 'v2.12');
     assert.equal(suite.summaries['v2.12'].summary.counts.total, 18);
