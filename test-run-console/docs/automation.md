@@ -186,24 +186,25 @@ If the workflow publishes its own report (on GitHub Pages, say), **↗ Git Repor
           retention-days: 90
 ```
 
-When a run comes in (followed from **▶ Run**, **⤒ Import Results → GitHub Run**, or Link a suite's **⤒ Import Results**), Test Run reads the first line of `report-url.txt` and keeps it with the run, on the run page, in Summary › Automated and on the published site. It keeps only an `https://` or `http://` address of at most 500 characters, with no spaces; anything else is left out and the results still come in. Without a `report-link`, Git Report opens the run on GitHub.
+When a run comes in (followed from **▶ Run**, or **⤒ Import Results → GitHub Run**), Test Run reads the first line of `report-url.txt` and keeps it with the run, on the run page, in Summary › Automated and on the published site. It keeps only an `https://` or `http://` address of at most 500 characters, with no spaces; anything else is left out and the results still come in. Without a `report-link`, Git Report opens the run on GitHub.
 
 ## Linking the suite in Test Run
 
-Once per repository, by the host: **Setup → Automation → Linked suites → + Add**. Choose the **Workbooks** the suite belongs to (the one open, to start with): its results, runs and runs going show only in those workbooks, and its runs attach only to them. A workbook with no suite has no Automation tab, and its Summary shows Manual only. The form opens in a popup; **✎ Edit** on a suite's row in that list opens it again to change the suite, and so does **✎ Edit** on the Automation screen (for the host, and testers allowed to start runs).
+Once per repository, by the host: **Setup → Automation → Linked suites → + Add**. Tick the **Workbooks** the suite belongs to (the one open, to start with): its results, runs and runs going show only in those workbooks, and its runs attach only to them. Everyone who can open one of them sees the suite, if their Automation access is on. A workbook with no suite has no Automation tab, and its Summary shows Manual only. The form opens in a popup; **✎ Edit** on a suite's row in that list opens it again to change the suite, and so does **✎ Edit** on the Automation screen (for the host, and testers allowed to start runs).
 
 1. **Repository**: paste the link (`https://github.com/owner/repo`) and press **Check**. Test Run reads it with the host's GitHub access, and lists its workflows; those that can be started by hand (with `workflow_dispatch`) can be picked.
-2. **Workflow and results**: the name people see in Test Run; the **Workflow**; the **Results artifact** (Test Run looks inside the latest run's artifacts and shows which hold a results file; you can also type a name that isn't there yet); and, optionally, which input is the **environment** (runs are grouped by it, and the run form names it as the place secrets come from). An input of `type: environment` is picked by itself when none is chosen.
+2. **Workbook and results**: the name people see in Test Run; the **Workbooks**; the **Workflow**; the **Results artifact** (Test Run looks inside the latest run's artifacts and shows which hold a results file; you can also type a name that isn't there yet); and, optionally, the **Environment**: which input names the deployment (runs are grouped by it). An input of `type: environment` is picked by itself when none is chosen.
 3. **Extras** (optional): the case-ID pattern.
-4. **Try it**: choose a workbook › test suite › test cycle and press **Import Latest Run**. It saves the suite and brings in the latest finished run, so you see the counts straight away.
 
-Then **Save Suite**. A suite can also be saved without a workflow: its results then come in only with **⤒ Import Results**.
+Then **Save**. To see the counts straight away, bring in the latest run with **⤒ Import Results → GitHub Run** on the suite's page. A suite can also be saved without a workflow: its results then come in only with **⤒ Import Results**.
+
+**Changing the workbooks.** Someone who can't open all of a suite's workbooks ticks or unticks only their own: the others stay. Taking a workbook out of a suite deletes that suite's runs kept there, and takes back what they wrote in its test cases; ✎ Edit says so before **Save**.
 
 Who sees a suite's results, and who may start runs, is set per person in **Setup → Access → Users**. The host sees **Setup → Automation**: the GitHub access Test Run has, how many runs are kept per test suite and cycle, how often a running run is checked, the GitHub environments the run form leaves out (**Exclude environments**: type a name and press Enter, ✕ removes one; `github-pages` to start with), and the linked suites, with **+ Add** to link another. The **i** next to a setting says what it does.
 
 ## Running it from Test Run
 
-On the suite's page, **▶ Run** opens the run form: the branch, the workflow's own options, and (required) the workbook › test suite › test cycle the results belong to. **Start Run** starts the workflow on GitHub, exactly as its **Run workflow** button would.
+On the suite's page, **▶ Run** opens the run form: the branch, the workflow's own options, and (required) the test suite › test cycle the results belong to, in the workbook open at the top right. Switching workbook there closes the form. **Start Run** starts the workflow on GitHub, exactly as its **Run workflow** button would.
 
 The options are read from the workflow file **on the branch you choose**, and read again when you pick another branch: fields you already filled in stay, if that branch's form has them too. Only that branch's fields are sent, so a branch with a newer (or older) form runs with its own fields. If GitHub can't be read just then, the form saved when the suite was linked is used instead; when the default branch's form has changed, that saved copy is refreshed.
 
@@ -217,7 +218,9 @@ GitHub's machines are free for public repositories; private ones use the plan's 
 
 ## Runs started elsewhere
 
-A scheduled run, a push, or the **Run workflow** button on GitHub: **⤒ Import Results → GitHub Run** lists the workflow's recent finished runs (those already in Test Run are marked) and brings one in. A file from a laptop or another CI: **⤒ Import Results → Results File**.
+A scheduled run, a push, or the **Run workflow** button on GitHub: **⤒ Import Results → GitHub Run** lists the workflow's recent finished runs (those already in Test Run are marked) and brings one in. A file from a laptop or another CI: **⤒ Import Results → Results File**. Either way, it goes to a test suite › test cycle of the workbook open.
+
+**Change Cycle** on a run moves it to another test suite or cycle of the same workbook. A run in the wrong workbook: delete it there, then import it again from the right one.
 
 ## Troubleshooting
 

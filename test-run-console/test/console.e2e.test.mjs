@@ -283,7 +283,7 @@ test('console end to end in a browser', { skip: !chromium && 'Playwright not fou
         // The owner copies John Doe's link again from Setup › Access › Users: the same, working link, straight to the clipboard.
         await page.context().grantPermissions(['clipboard-read', 'clipboard-write'], { origin: base.replace(/\/$/, '') });
         const clipboard = () => page.evaluate(() => navigator.clipboard.readText());
-        // A linked automated suite (Setup › Automation keeps them in suites.json), offered under Automated suites
+        // A linked automated suite (Setup › Automation keeps them in suites.json)
         mkdirSync(join(sheets, '.testrun', 'automation'), { recursive: true });
         writeFileSync(join(sheets, '.testrun', 'automation', 'suites.json'), JSON.stringify({ suites: [{ id: 'cms', name: 'CMS Automation' }] }));
         await page.reload();
@@ -295,18 +295,22 @@ test('console end to end in a browser', { skip: !chromium && 'Playwright not fou
         const people = async () => (await fetch(base + 'api/team', { headers: { 'X-Test-Run': '1' } }).then((x) => x.json())).people;
         const johnId = (await people()).find((p) => p.name === 'John Doe (QA)').id;
         const johnDoeRow = page.locator('#users tr', { hasText: 'John Doe (QA)' });
-        assert.deepEqual(await page.locator('#users th').allTextContents(), ['Name', 'Access', 'Workbooks', 'Automated suites', 'Start runs', '']);
+        assert.deepEqual(await page.locator('#users th').allTextContents(), ['Name', 'Access', 'Workbooks', 'Automation', 'Start runs', '']);
         assert.equal(await page.locator('#users select').count(), 0, 'the console\'s own dropdowns, not the browser\'s');
         assert.equal(await ddValue(page, `uRole-${johnId}`), 'Update status');
         assert.equal(await ddValue(page, `uBooks-${johnId}`), 'All workbooks');
-        assert.equal(await ddValue(page, `uSuites-${johnId}`), 'All suites');
+        const auto = johnDoeRow.locator('[data-action=team-automation]');
+        assert.equal(await auto.isChecked(), true, 'Automation on by default');
         assert.match(await johnDoeRow.locator('td').first().textContent(), /seen today/, 'when they were last seen, under the name');
-        assert.deepEqual(await ddOptions(page, `uSuites-${johnId}`), ['All suites', 'CMS Automation', 'None']);
         const runs = johnDoeRow.locator('[data-action=team-runs]');
         assert.equal(await runs.isChecked(), true, 'a tester may start runs');
-        // One suite, then View only (Start runs goes, shown as –), then back to Update status
-        await ddPick(page, `uSuites-${johnId}`, 'CMS Automation');
-        await eventually(async () => JSON.stringify((await people()).find((p) => p.id === johnId).automationSuites) === '["cms"]');
+        // Automation off: Start runs off and greyed; on again: as it was. Then View only (Start runs goes, shown as –), then back
+        await auto.uncheck();
+        await eventually(async () => (await people()).find((p) => p.id === johnId).automationSuites === 'none');
+        await eventually(async () => (await runs.isDisabled()) && !(await runs.isChecked()));
+        await auto.check();
+        await eventually(async () => (await people()).find((p) => p.id === johnId).automationSuites === 'all');
+        await eventually(async () => (await runs.isEnabled()) && (await runs.isChecked()));
         await ddPick(page, `uRole-${johnId}`, 'View only');
         await johnDoeRow.locator('.u-runs', { hasText: '–' }).waitFor();
         assert.equal((await people()).find((p) => p.id === johnId).startRuns, false, 'View only never starts runs');
@@ -317,8 +321,7 @@ test('console end to end in a browser', { skip: !chromium && 'Playwright not fou
         await eventually(async () => (await people()).find((p) => p.id === johnId).startRuns === false);
         await runs.check();
         await eventually(async () => (await people()).find((p) => p.id === johnId).startRuns === true);
-        assert.equal(await ddValue(page, `uSuites-${johnId}`), 'CMS Automation');
-        await ddPick(page, `uSuites-${johnId}`, 'All suites');
+        assert.equal(await auto.isChecked(), true);
         // Adding someone: their access starts blank ("Select access") and must be chosen
         assert.equal(await ddValue(page, 'teamRole'), 'Select access');
         assert.deepEqual(await ddOptions(page, 'teamRole'), ['Update status', 'View only']);

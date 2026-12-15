@@ -161,8 +161,8 @@ Test Run only listens on your laptop, so a tunnel gives it an internet address. 
 
 In **Setup → Access → Users**, type each person's name and choose their **Access** (it starts blank, on *Select access*), then **+ Add and Make a Link**. Then, in their row, at any time:
 - **Workbooks** they can open: **All workbooks** (the default) or one of them. Someone given one workbook sees only that one in Test Run, its downloads, Bug Reporter and Test Run Extension; the others are refused.
-- **Automated suites:** whose automated results they see: **All suites** (the default), one linked suite, or **None**. Still only for workbooks they can open.
-- **Start runs:** whether they may start automated runs and import results for those suites. On by default for Update status; View only never can (it shows –).
+- **Automation:** on (the default) or off. On, they see the automated suites of the workbooks they can open; which suites belong to which workbook is set in **Setup → Automation**.
+- **Start runs:** whether they may start automated runs, import results and change a run's cycle, in those workbooks. Needs Automation on. On by default for Update status; View only never can (it shows –).
 
 Under each row's name: when they were last seen.
 
@@ -235,7 +235,7 @@ One host at a time: if two hosts work at once, the second to publish is warned b
 
 ## Automation
 
-The **Automation** screen keeps the results of automated suites, whatever the framework, next to the manual runs. A suite runs in its own repository's **GitHub Actions**; Test Run starts it (**▶ Run**, with the workflow's own options), follows it, and brings in its results file (JUnit XML or CTRF JSON, uploaded as an artifact) by itself when it ends. Runs done elsewhere come in with **⤒ Import Results** (a file, or a GitHub run). Every run is attached to a workbook › test suite › test cycle, and the host sets how many are kept in **Setup → Automation**.
+The **Automation** screen keeps the results of automated suites, whatever the framework, next to the manual runs. A suite runs in its own repository's **GitHub Actions**; Test Run starts it (**▶ Run**, with the workflow's own options), follows it, and brings in its results file (JUnit XML or CTRF JSON, uploaded as an artifact) by itself when it ends. Runs done elsewhere come in with **⤒ Import Results** (a file, or a GitHub run). Every run is attached to a test suite › test cycle of the workbook open at the top right (a suite can belong to several workbooks; you never pick another one from the run form), and the host sets how many are kept in **Setup → Automation**.
 
 Test Run talks to GitHub with the host's own `gh` login (`gh auth login`), through one client (`lib/github.mjs`) that only uses GitHub's REST API, so a token can replace `gh` later.
 

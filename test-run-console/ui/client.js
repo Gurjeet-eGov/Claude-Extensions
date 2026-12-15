@@ -952,10 +952,6 @@
     var au = /^au:(\w+):(book|tab)$/.exec(bind); // Automation's attach pickers: a new workbook or test suite resets what follows it
     if (au) auPicked(au[1], au[2]);
     if (bind === 'au:l:wf') auWorkflowPicked(); // Link a suite: a workflow chosen, its artifacts and options follow
-    if (bind === 'au:l:books' && S.form['au:lk:book'] != null && auLinkBooks().indexOf(S.form['au:lk:book']) < 0) { // Try it: a workbook still ticked
-      S.form['au:lk:book'] = auLinkBooks()[0] || '';
-      auPicked('lk', 'book');
-    }
   }
 
   /**
@@ -965,7 +961,8 @@
    *      may be used), prefix (HTML before the value, e.g. "Workbook"), cls (on the wrapper),
    *      placeholder ('Select'), tagLabel(v), tagTitle(v), title, disabled,
    *      label (its name when no <label for> can carry it, e.g. in a table row: read out before the value),
-   *      clearable (single: the list starts with "None", which empties the value; the field then reads "None") }
+   *      clearable (single: the list starts with "None", which empties the value; the field then reads "None"),
+   *      noTags (multiple: no removable tags under the field; the checkboxes are the only way) }
    * The search box shows from 9 options up, and always where a new value may be typed (free).
    */
   function dropdown(o) {
@@ -1007,7 +1004,7 @@
       h += '</div></div>';
     }
     h += '</div>';
-    if (multi && picked.length) h += '<div class="filter-tags">' + picked.map(function (v) {
+    if (multi && picked.length && !o.noTags) h += '<div class="filter-tags">' + picked.map(function (v) {
       var l = o.tagLabel ? o.tagLabel(v) : labelOf(v);
       return '<span class="filter-tag"' + (o.tagTitle ? ' title="' + esc(o.tagTitle(v)) + '"' : '') + '>' + esc(l) +
         '<button type="button" data-action="dd-remove" data-dd="' + dd + '" data-value="' + esc(v) + '" aria-label="Remove ' + esc(l) + '">✕</button></span>';
@@ -1032,7 +1029,7 @@
     S.auto.linkOpen = false; // the Link a suite popup
     S.auto.file = null; S.auto.moving = false; S.auto.editing = false;
     S.auto.gh = auGhFresh();
-    clearForm('au:l:'); clearForm('au:im:'); clearForm('au:mv:'); clearForm('au:rn:'); clearForm('au:in:'); clearForm('au:lk:'); clearForm('au:gh:');
+    clearForm('au:l:'); clearForm('au:im:'); clearForm('au:mv:'); clearForm('au:rn:'); clearForm('au:in:'); clearForm('au:gh:');
     delete S.form['au:branch']; delete S.form['au:env'];
     S.ddOpen = null; S.ddQ = '';
   }
@@ -2477,22 +2474,27 @@
     if (!tab || !c || c.indexOf('c:') !== 0 || tab.cycles.indexOf(c.slice(2)) < 0) return null;
     return { book: b, tab: t, cycle: c.slice(2) };
   }
-  /** Workbook › Test suite › Test cycle, each a dropdown (a cycle's value is "c:<label>", so an unnamed Status column can be picked too). */
-  function auAttachPickers(prefix, required, bare) {
+  /**
+   * Where results go: always the workbook open at the top right (named, not picked: nobody aims results at
+   * another workbook from here), then Test suite › Test cycle, each a dropdown (a cycle's value is "c:<label>",
+   * so an unnamed Status column can be picked too). Change cycle (mv) moves a run within that workbook.
+   */
+  function auAttachPickers(prefix) {
     var b = val('au:' + prefix + ':book', '');
     var tg = b ? S.auto.targets[b] : null;
     var tabs = tg ? tg.tabs : [];
     var t = val('au:' + prefix + ':tab', '');
     var tab = tabs.filter(function (x) { return x.name === t; })[0];
-    var keep = S.auto.data.keep;
-    return '<div class="stack-s">' + (bare ? '' : '<label class="note-label" for="au_' + prefix + '_book">' + (prefix === 'mv' ? 'Attach the run to' : 'Attach the results to') + (required ? ' <span class="faint">(required)</span>' : '') + '</label>') + '<div class="link-path">' +
-      dropdown({ bind: 'au:' + prefix + ':book', id: 'au_' + prefix + '_book', cls: 'top-dd', value: b, prefix: '<span class="dd-prefix">Workbook</span>', title: 'Workbook',
-        options: auAllowedBooks(prefix).map(function (x) { return { value: x, label: bookTitle(x) }; }) }) +
-      dropdown({ bind: 'au:' + prefix + ':tab', id: 'au_' + prefix + '_tab', cls: 'top-dd', value: t, prefix: '<span class="dd-prefix">Test suite</span>', title: 'Test suite', disabled: !tg, placeholder: b && !tg ? 'Loading' : 'Select',
+    var h = '<div class="stack-s"><span class="results-to">' + (prefix === 'mv' ? 'Stays in' : 'Results go to') + ' <b>' + esc(bookTitle(b)) + '</b>, the workbook open at the top right.</span>';
+    if (tg && !tabs.length) {
+      return h + '<div class="note warn"><b>' + esc(bookTitle(b)) + '</b> has no test suite yet. ' + (isOwner() ? 'Add one in Setup › Workbook, then come back.' : 'Ask Admin to add one.') + '</div></div>';
+    }
+    return h + '<div class="link-path">' +
+      dropdown({ bind: 'au:' + prefix + ':tab', id: 'au_' + prefix + '_tab', cls: 'top-dd', value: t, prefix: '<span class="dd-prefix">Test suite</span>', title: 'Test suite', disabled: !tg, placeholder: tg ? 'Select' : 'Loading',
         options: tabs.map(function (x) { return { value: x.name, label: TR.tabLabel(x.name) }; }) }) +
       dropdown({ bind: 'au:' + prefix + ':cycle', id: 'au_' + prefix + '_cycle', cls: 'top-dd', value: val('au:' + prefix + ':cycle', ''), prefix: '<span class="dd-prefix">Test cycle</span>', title: 'Test cycle', disabled: !tab,
         options: tab ? tab.cycles.map(function (c) { return { value: 'c:' + c, label: cycleText(c) }; }) : [] }) +
-      '</div>' + (bare ? '' : '<span class="small muted">' + auAttachNote(keep) + '</span>') + '</div>';
+      '</div>' + (prefix === 'mv' ? '' : '<span class="small muted">' + auAttachNote(S.auto.data.keep) + '</span>') + '</div>';
   }
   function auAttachNote(keep) {
     return 'Only people who can open this workbook can see the results. Test Run keeps the last ' + (keep === 1 ? 'run' : keep + ' runs') + ' for each test suite and cycle.';
@@ -2733,7 +2735,7 @@
       auGitReport(r, 'au-full-report') + auReportTip(r) + '</div>';
     // Change Cycle opens its form under the row it is in
     if (A.moving && can) {
-      h += '<div class="item stack"><div class="tool-title">Change cycle</div><p class="small muted">Attach this run to another workbook, test suite or test cycle.</p>' + auAttachPickers('mv') + auFullWarning('mv', r.suiteId, r.id) +
+      h += '<div class="item stack"><div class="tool-title">Change cycle</div><p class="small muted">Move this run to another test suite or test cycle in this workbook. To put it in another workbook, delete it here and import it from there.</p>' + auAttachPickers('mv') + auFullWarning('mv', r.suiteId, r.id) +
         '<div class="row" style="justify-content:flex-end"><button class="ghost" data-action="au-move-cancel">Cancel</button><button class="primary" data-action="au-move-save">Save</button></div></div>';
     }
     h += '<div class="auto-head"><div class="grow"><h2 class="row">' + TR.dot(state) + '<span class="sr">' + TR.CLS_LABEL[state] + '.</span> ' + esc(r.suiteName) + ' · ' + (t.failed ? t.failed + ' failed' : t.passed ? 'all passed' : 'nothing passed or failed') + '</h2>' +
@@ -2833,7 +2835,7 @@
     }
     if (fromGh) {
       var ready2 = auAttachChosen('im') && val('au:gh:run', '') && !A.busy;
-      h += auGhRunPicker(s) + auAttachPickers('im', true) + auFullWarning('im', s.id, '') +
+      h += auGhRunPicker(s) + auAttachPickers('im') + auFullWarning('im', s.id, '') +
         '<div class="row" style="justify-content:flex-end"><button class="ghost" data-action="au-back">Cancel</button><button class="primary" data-action="au-gh-import"' + (ready2 ? '' : ' disabled') + '>' + (A.busy ? 'Importing' : 'Import Results') + '</button></div></section>';
       return '<div class="stack">' + h + '</div>';
     }
@@ -2852,7 +2854,7 @@
     h += '<div class="form-grid">' +
       auField('auBranch', 'Branch <span class="faint">(optional)</span>', '<input id="auBranch" data-bind="au:branch" value="' + esc(val('au:branch', '')) + '">', 'Read from the file when it says') +
       auField('auEnv', 'Environment <span class="faint">(optional)</span>', '<input id="auEnv" data-bind="au:env" value="' + esc(val('au:env', '')) + '">') + '</div>';
-    h += auAttachPickers('im', true) + auFullWarning('im', s.id, '');
+    h += auAttachPickers('im') + auFullWarning('im', s.id, '');
     var ready = f && f.preview && auAttachChosen('im') && !A.busy;
     h += '<div class="row" style="justify-content:flex-end"><button class="ghost" data-action="au-back">Cancel</button><button class="primary" data-action="au-import-save"' + (ready ? '' : ' disabled') + '>' + (A.busy ? 'Importing' : 'Import Results') + '</button></div></section>';
     return '<div class="stack">' + h + '</div>';
@@ -2882,11 +2884,11 @@
           : '<div class="small muted">Any repository Test Run\'s GitHub access can read. Check it to pick its workflow, so ▶ Run can start it; without that, results come in with ⤒ Import Results.</div>') + '</div>';
     // 2 · Name, workflow and results: greyed out under a spinner while GitHub is read
     var reading = G.checking || G.artsLoading;
-    h += '<div class="subsection"><div class="step-title"><span class="step-n">2</span>' + (c ? 'Workflow and results' : 'Name') + '</div>' +
+    h += '<div class="subsection"><div class="step-title"><span class="step-n">2</span>' + (c ? 'Workbook and results' : 'Name and workbooks') + '</div>' +
       '<div class="spin-wrap' + (reading ? ' busy' : '') + '"' + (reading ? ' aria-busy="true"' : '') + '><div class="form-grid' + (c ? '' : ' narrow') + '">' +
       auField('auName', 'Name in Test Run', '<input id="auName" data-bind="au:l:name" placeholder="e.g. CMS Automation" value="' + esc(v('name', s ? s.name : '')) + '">') +
-      auField('au_l_books', 'Workbooks', dropdown({ bind: 'au:l:books', id: 'au_l_books', values: auLinkBooks(), title: 'Workbooks',
-        options: S.app.books.map(function (b) { return { value: b.name, label: bookTitle(b.name) }; }) }), '', 'Its results show only in these workbooks.');
+      auField('au_l_books', 'Workbooks', dropdown({ bind: 'au:l:books', id: 'au_l_books', values: auLinkBooks(), title: 'Workbooks', noTags: true,
+        options: S.app.books.map(function (b) { return { value: b.name, label: bookTitle(b.name) }; }) }), auHiddenBooksNote(s), 'Its results show only in these workbooks. Everyone who can open one of them sees this suite, if their Automation access is on.');
     var wf = c ? auLinkWorkflow() : null;
     if (c) {
       var can = c.workflows.filter(function (w) { return w.dispatch && w.active; });
@@ -2901,22 +2903,16 @@
       h += auField('au_l_art', 'Results artifact', dropdown({ bind: 'au:l:art', id: 'au_l_art', value: v('art', ''), title: 'Results artifact', free: true, disabled: !wf || G.artsLoading, placeholder: G.artsLoading ? 'Loading' : 'Select', options: artOpts }),
         G.artsError ? '<span class="bad-text">' + esc(G.artsError) + '</span>' : '', artHint);
       var envOpts = [{ value: '', label: 'None' }].concat(wf ? wf.inputs.map(function (x) { return { value: x.name, label: x.name, hint: x.description }; }) : []);
-      h += auField('au_l_env', 'Environment option <span class="faint">(optional)</span>', dropdown({ bind: 'au:l:env', id: 'au_l_env', value: v('env', ''), title: 'Environment option', disabled: !wf, options: envOpts }), '', 'Runs are grouped by it, and the run form names its GitHub environment.');
+      h += auField('au_l_env', 'Environment <span class="faint">(optional)</span>', dropdown({ bind: 'au:l:env', id: 'au_l_env', value: v('env', ''), title: 'Environment', disabled: !wf, options: envOpts }), '', 'The workflow option that names the deployment to test. Runs are grouped by it, and the run form names its GitHub environment.');
     }
     h += '</div>' + (reading ? '<div class="spin-overlay" role="status"><span class="spinner" aria-hidden="true"></span><span class="sr">Reading the repository on GitHub</span></div>' : '') + '</div></div>';
-    // 3 · Attach Workbook: where ⤒ Import Results (in the bottom row) puts the latest run's results
-    var n = 3;
-    if (wf) {
-      h += '<div class="subsection"><div class="step-title"><span class="step-n">' + (n++) + '</span>Attach Workbook' + infoTip('auAttachTip', 'Attach Workbook', auAttachNote(S.auto.data.keep)) + '</div>' + auAttachPickers('lk', true, true) + '</div>';
-    }
-    // 4 · Extras
-    h += '<div class="subsection"><div class="step-title"><span class="step-n">' + n + '</span>Extras <span class="faint small" style="font-weight:400">(optional)</span></div><div class="form-grid">' +
+    // 3 · Extras
+    h += '<div class="subsection"><div class="step-title"><span class="step-n">3</span>Extras <span class="faint small" style="font-weight:400">(optional)</span></div><div class="form-grid">' +
       auField('auPattern', 'Case-ID pattern', '<input id="auPattern" class="mono" data-bind="au:l:pattern" placeholder="e.g. CMS/\\d+" value="' + esc(v('pattern', s ? s.casePattern : '')) + '">', '', 'Finds manual case IDs in test titles or tags. Write the IDs in your tests exactly as in the workbook, e.g. SEC/001. An import fills in the Status of cases nobody has marked yet, and the cycle\'s Automation column.') + '</div></div>';
-    // the bottom row: De-link on the left; ⤒ Import Results, Cancel and Save on the right
-    var im = G.imported;
-    if (wf && im) h += '<div class="check-line ' + (im.ok ? 'ok' : 'bad') + '" style="margin:0">' + esc(im.text) + '</div>';
+    // a workbook taken out of the suite that holds its runs: said before Save, which deletes them
+    h += auDropWarnings(s);
+    // the bottom row: De-link on the left; Cancel and Save on the right
     h += '<div class="au-foot">' + (s && S.auto.data.isOwner ? '<button class="danger-outline" data-action="au-suite-remove">De-link</button>' : '') + '<span class="grow"></span>' +
-      (wf ? '<button data-action="au-gh-import-latest" title="Saves, then brings in the latest finished run"' + (G.importing || !auAttachChosen('lk') ? ' disabled' : '') + '><span aria-hidden="true">⤒</span> ' + (G.importing ? 'Importing' : 'Import Results') + '</button>' : '') +
       '<button class="ghost" data-action="au-link-close">Cancel</button><button class="primary" data-action="au-link-save">Save</button></div></div>';
     return h;
   }
@@ -2926,18 +2922,28 @@
     var names = S.app.books.map(function (b) { return b.name; });
     return (S.form['au:l:books'] || []).filter(function (b) { return names.indexOf(b) >= 0; });
   }
-  /** The workbooks a run of this form may attach to: those ticked in Link a suite, or the suite's own. */
-  function auAllowedBooks(prefix) {
-    var all = S.app.books.map(function (b) { return b.name; });
-    if (prefix === 'lk') return auLinkBooks();
-    var s = auSuite();
-    return s && s.books ? all.filter(function (b) { return s.books.indexOf(b) >= 0; }) : all;
+  /** "Also linked to 2 workbooks you can't open. They stay linked.": a suite's workbooks this person doesn't see. */
+  function auHiddenBooksNote(s) {
+    if (!s || !s.books) return '';
+    var names = S.app.books.map(function (b) { return b.name; });
+    var n = s.books.filter(function (b) { return names.indexOf(b) < 0; }).length;
+    return n ? 'Also linked to ' + plural(n, 'workbook') + ' you can\'t open. ' + (n === 1 ? 'It stays' : 'They stay') + ' linked.' : '';
+  }
+  /** Workbooks unticked in ✎ Edit that hold runs of the suite: Save deletes those runs and takes back what they wrote. */
+  function auDropWarnings(s) {
+    if (!s) return '';
+    var ticked = auLinkBooks(), was = s.books || S.app.books.map(function (b) { return b.name; });
+    return was.filter(function (b) { return ticked.indexOf(b) < 0; }).map(function (b) {
+      var n = auRunsOf(s.id, true).filter(function (r) { return r.attach.book === b; }).length;
+      if (!n) return '';
+      return '<div class="note warn"><b>' + esc(bookTitle(b)) + '</b> has ' + plural(n, 'run') + ' of this suite. Saving takes it out of the suite, deletes ' + (n === 1 ? 'it' : 'them') + ' and takes back what ' + (n === 1 ? 'it' : 'they') + ' wrote in its test cases.</div>';
+    }).join('');
   }
   /** Closes the Link a suite popup, dropping what was typed in it. */
   function auLinkClose() {
     var A = S.auto;
     A.linkOpen = false; A.editing = false; A.gh = auGhFresh();
-    clearForm('au:l:'); clearForm('au:lk:');
+    clearForm('au:l:');
     S.ddOpen = null; S.ddQ = '';
     render();
   }
@@ -2947,7 +2953,7 @@
     if (f && !f.value) f.focus();
     else { var b = document.querySelector('.au-link-pop button.primary'); if (b) b.focus(); }
   }
-  function auGhFresh() { return { check: null, checking: false, checkError: '', arts: null, artsFor: '', artsLoading: false, artsError: '', importing: false, imported: null }; }
+  function auGhFresh() { return { check: null, checking: false, checkError: '', arts: null, artsFor: '', artsLoading: false, artsError: '' }; }
   var AU_GUIDE = 'https://github.com/Gurjeet-eGov/Claude-Extensions/blob/master/test-run-console/docs/automation.md';
   var AU_CONNECT_GUIDE = 'https://github.com/Gurjeet-eGov/Claude-Extensions/blob/master/test-run-console/docs/connect-a-suite.md';
   /** The workflow chosen on Link a suite (from the check), or null. */
@@ -2964,7 +2970,7 @@
     var A = S.auto, G = A.gh, s = A.editing ? auSuite() : null;
     var repo = auRepoTyped();
     if (!repo) { toast('Paste the suite\'s GitHub repository link first.', 'bad'); return; }
-    G.checking = true; G.checkError = ''; G.check = null; G.arts = null; G.artsFor = ''; G.imported = null;
+    G.checking = true; G.checkError = ''; G.check = null; G.arts = null; G.artsFor = '';
     render();
     TR.http('POST', '/api/automation/github/check', { repo: repo, id: s ? s.id : '' }).then(function (r) {
       G.checking = false;
@@ -2991,11 +2997,6 @@
     var id = String(wf.id);
     if (G.artsFor === id && (G.arts || G.artsLoading)) return;
     G.artsFor = id; G.arts = null; G.artsError = ''; G.artsLoading = true;
-    if (!S.form['au:lk:book']) {
-      var names = auLinkBooks(); // Try it attaches to one of the suite's workbooks
-      S.form['au:lk:book'] = names.indexOf(book()) >= 0 ? book() : names[0] || '';
-      auTargets(S.form['au:lk:book'], function () { auDefaults('lk'); });
-    }
     TR.http('POST', '/api/automation/github/artifacts', { repo: auRepoTyped(), workflowId: wf.id, id: s ? s.id : '' }).then(function (r) {
       if (G.artsFor !== id) return;
       G.artsLoading = false;
@@ -3199,12 +3200,9 @@
       }
       h += auField(id, esc(d.name) + opt, control, hint);
     });
-    h += '</div>' + auAttachPickers('rn', true) + auFullWarning('rn', s.id, '');
-    var envDef = defs.filter(function (x) { return x.name === s.envInput; })[0] || defs.filter(function (x) { return x.type === 'environment'; })[0];
-    var envName = envDef ? auInputVal(envDef) : '';
+    h += '</div>' + auAttachPickers('rn') + auFullWarning('rn', s.id, '');
     var ready = branch && fl && fl.dispatch !== false && auAttachChosen('rn') && !A.starting;
-    h += '<div class="row"><span class="small muted secrets-note">' + (envName ? 'Secrets come from the repository\'s GitHub environment <span class="mono">' + esc(envName) + '</span>; nothing to upload.' : 'Secrets come from the repository\'s GitHub settings; nothing to upload.') + '</span>' +
-      '<button class="ghost" data-action="au-back">Cancel</button><button class="primary" data-action="au-run-start"' + (ready ? '' : ' disabled') + '>' + (A.starting ? 'Starting' : 'Start Run') + '</button></div></section>';
+    h += '<div class="row" style="justify-content:flex-end"><button class="ghost" data-action="au-back">Cancel</button><button class="primary" data-action="au-run-start"' + (ready ? '' : ' disabled') + '>' + (A.starting ? 'Starting' : 'Start Run') + '</button></div></section>';
     return '<div class="stack">' + h + '</div>';
   }
 
@@ -3497,15 +3495,6 @@
     return d.getDate() + ' ' + ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][d.getMonth()] + (d.getFullYear() === today.getFullYear() ? '' : ' ' + d.getFullYear());
   }
 
-  /** A person's Automated suites as one choice: 'all', 'none', 's:<id>', or 'multi' (several, set elsewhere). Suites unlinked since are left out. */
-  function suitesChoice(p, names) {
-    var s = p.automationSuites;
-    if (s === 'none') return { value: 'none', ids: [] };
-    if (!Array.isArray(s)) return { value: 'all', ids: [] };
-    var ids = s.filter(function (id) { return names[id] != null; });
-    return { value: !ids.length ? 'none' : ids.length === 1 ? 's:' + ids[0] : 'multi', ids: ids };
-  }
-
   /** Setup › Access › Users: each person's invite link, what they can open, and what they can do with automation. */
   function usersCard() {
     if (!isOwner() || !S.team) return '';
@@ -3521,27 +3510,20 @@
         (S.teamLink.warn ? '<span class="small">' + esc(S.teamLink.warn) + '</span>' : '') + '</div>';
     }
     var books = (S.app && S.app.books || []).map(function (b) { return b.name; });
-    var suites = r.suites || [];
-    var names = {};
-    suites.forEach(function (x) { names[x.id] = x.name; });
     if (r.people.length) {
-      h += '<div class="table-wrap"><table class="people"><thead><tr><th>Name</th><th>Access</th><th>Workbooks</th><th>Automated suites</th><th>Start runs</th><th></th></tr></thead><tbody>' + r.people.map(function (p) {
+      h += '<div class="table-wrap"><table class="people"><thead><tr><th>Name</th><th>Access</th><th>Workbooks</th><th>Automation</th><th>Start runs</th><th></th></tr></thead><tbody>' + r.people.map(function (p) {
         var viewer = p.role === 'viewer';
         var book = p.books && p.books.length ? p.books[0] : '';
         var bookOpts = [{ value: 'all', label: 'All workbooks' }].concat(books.map(function (n) { return { value: n, label: n.replace(/\.xlsx$/i, '') }; }),
           book && books.indexOf(book) < 0 ? [{ value: book, label: book.replace(/\.xlsx$/i, '') + ' (deleted)' }] : []);
-        var sc = suitesChoice(p, names);
-        var suiteOpts = [{ value: 'all', label: 'All suites' }].concat(
-          sc.value === 'multi' ? [{ value: 'multi', label: sc.ids.map(function (id) { return names[id]; }).join(', ') }] : [],
-          suites.map(function (x) { return { value: 's:' + x.id, label: x.name }; }),
-          [{ value: 'none', label: 'None', hint: 'no automated results' }]);
+        var auto = p.automationSuites !== 'none'; // on: every automated suite of the workbooks they can open
         var copyTip = !p.canCopy ? 'This link was made before links could be copied again: use New Link once' : !canAdd ? why : 'Copy ' + p.name + '\'s link again (it keeps working)';
         return '<tr><td>' + esc(p.name) + '<div class="small muted"' + (p.lastSeen ? ' title="Last seen ' + esc(p.lastSeen) + '"' : '') + '>' + (p.lastSeen ? 'seen ' + esc(seenWhen(p.lastSeen) || p.lastSeen) : 'not seen yet') + '</div></td>' +
           '<td class="u-role">' + dropdown({ bind: 'u:role:' + p.id, id: 'uRole-' + p.id, change: 'team-role', value: p.role, options: ROLE_OPTIONS, label: 'Access for ' + p.name }) + '</td>' +
           '<td class="u-books">' + dropdown({ bind: 'u:books:' + p.id, id: 'uBooks-' + p.id, change: 'team-books', value: book || 'all', options: bookOpts, label: 'Workbooks ' + p.name + ' can open' }) + '</td>' +
-          '<td class="u-suites">' + dropdown({ bind: 'u:suites:' + p.id, id: 'uSuites-' + p.id, change: 'team-suites', value: sc.value, options: suiteOpts, label: 'Automated suites ' + p.name + ' sees' }) + '</td>' +
+          '<td class="u-auto"><input type="checkbox" data-action="team-automation" data-id="' + esc(p.id) + '" aria-label="' + esc(p.name) + ' sees automated results"' + (auto ? ' checked' : '') + '></td>' +
           '<td class="u-runs">' + (viewer ? '<span class="faint" title="View only can read results but not start runs">–<span class="sr">View only never starts runs</span></span>'
-            : '<input type="checkbox" data-action="team-runs" data-id="' + esc(p.id) + '" aria-label="' + esc(p.name) + ' can start runs and import results"' + (p.startRuns ? ' checked' : '') + '>') + '</td>' +
+            : '<input type="checkbox" data-action="team-runs" data-id="' + esc(p.id) + '" aria-label="' + esc(p.name) + ' can start runs and import results"' + (auto && p.startRuns ? ' checked' : '') + (auto ? '' : ' disabled title="Turn on Automation first"') + '>') + '</td>' +
           '<td class="num"><div class="row" style="justify-content:flex-end">' +
           '<button class="small-btn" data-action="team-copy" data-id="' + esc(p.id) + '"' + (p.canCopy && canAdd ? '' : ' disabled') + ' title="' + esc(copyTip) + '">Copy Link</button>' +
           '<button class="small-btn" data-action="team-rotate" data-id="' + esc(p.id) + '"' + (canAdd ? '' : ' disabled') + ' title="' + esc(canAdd ? 'Make a new link; the old one stops working' : why) + '">New Link</button>' +
@@ -3556,8 +3538,8 @@
       '<label class="sr" for="teamRole">Access</label>' + dropdown({ bind: 'team:role', id: 'teamRole', cls: 'u-new', value: val('team:role'), placeholder: 'Select access', options: ROLE_OPTIONS, disabled: !canAdd }) +
       '<button class="small-btn" data-action="team-add"' + off + '>+ Add and Make a Link</button></div>' +
       (canAdd ? '' : '<p class="small faint">' + esc(why) + '</p>') +
-      '<ul class="bullets small muted"><li><span><b>Automated suites:</b> whose results they see, in Automation, Summary and the published site (still only for workbooks they can open).</span></li>' +
-      '<li><span><b>Start runs:</b> can press ▶ Run and ⤒ Import Results for those suites. View only never can.</span></li></ul>';
+      '<ul class="bullets small muted"><li><span><b>Automation:</b> sees the automated suites of the workbooks they can open, in Automation, Summary and the published site. Which suites belong to which workbook is set in Setup › Automation.</span></li>' +
+      '<li><span><b>Start runs:</b> can press ▶ Run and ⤒ Import Results, and change a run\'s cycle, in those workbooks. Needs Automation. View only never can.</span></li></ul>';
     return h + '</section>';
   }
 
@@ -4801,6 +4783,7 @@
       }, function () { teamCall('/api/team/admin', { action: 'remove' }, function () { toast('Admin link removed.'); }); });
     },
     'team-runs': function (el) { teamCall('/api/team/people/automation', { id: el.getAttribute('data-id'), startRuns: el.checked }); },
+    'team-automation': function (el) { teamCall('/api/team/people/automation', { id: el.getAttribute('data-id'), automation: el.checked }); },
     'team-copy': function (el) {
       var id = el.getAttribute('data-id');
       var p = S.team.people.filter(function (x) { return x.id === id; })[0];
@@ -4954,7 +4937,7 @@
     },
     // Link a suite: a popup, from Setup › Automation's + Add
     'au-link': function () {
-      S.auto.linkOpen = true; S.auto.editing = false; clearForm('au:l:'); clearForm('au:lk:');
+      S.auto.linkOpen = true; S.auto.editing = false; clearForm('au:l:');
       S.form['au:l:books'] = book() ? [book()] : [];
       S.auto.gh = auGhFresh(); S.ddOpen = null;
       render(); auLinkFocus();
@@ -4963,7 +4946,7 @@
     'au-edit': function (el) {
       var id = el && el.getAttribute('data-id');
       if (id) S.auto.suite = id;
-      S.auto.linkOpen = true; S.auto.editing = true; clearForm('au:l:'); clearForm('au:lk:');
+      S.auto.linkOpen = true; S.auto.editing = true; clearForm('au:l:');
       var s0 = auSuite();
       S.form['au:l:books'] = s0 && s0.books ? s0.books.slice() : S.app.books.map(function (b) { return b.name; }); // linked before workbooks: all of them
       S.auto.gh = auGhFresh(); S.ddOpen = null;
@@ -4973,33 +4956,12 @@
     },
     'au-link-close': function () { auLinkClose(); },
     'au-gh-check': function () { auGhCheck(); },
-    'au-gh-import-latest': function () {
-      var A = S.auto, G = A.gh, body = auLinkBody(), a = auAttachChosen('lk');
-      if (!body.name) { toast('Give the suite a name, as people should see it in Test Run.', 'bad'); var n0 = $('auName'); if (n0) n0.focus(); return; }
-      if (!body.books.length) { toast('Choose the workbooks this suite belongs to: its results show only there.', 'bad'); return; }
-      if (!a) { toast('Choose the workbook, test suite and test cycle the results belong to.', 'bad'); return; }
-      G.importing = true; G.imported = null;
-      render();
-      TR.http('POST', '/api/automation/github/link', body).then(function (r) {
-        if (!r.ok) { G.importing = false; G.imported = { ok: false, text: r.error }; render(); return; }
-        A.editing = true; A.suite = r.suite.id; // saved: Save now changes it
-        TR.http('POST', '/api/automation/github/import', { suite: r.suite.id, book: a.book, tab: a.tab, cycle: a.cycle }).then(function (x) {
-          G.importing = false;
-          if (!x.ok) { G.imported = { ok: false, text: x.error }; auLoad(); return; }
-          var t = x.run.totals;
-          G.imported = { ok: true, text: '✓ Read ' + plural(t.total, 'test') + ' from run #' + x.githubRun.number + ' (' + auDate(x.run.startedAt, false) + '): ✓ ' + t.passed + ' ✗ ' + t.failed + ' – ' + t.skipped };
-          toast((r.created ? 'Linked “' : 'Saved “') + r.suite.name + '” and imported its latest run into ' + a.tab + ' › ' + cycleText(a.cycle) + '.' + auMarksText(x.marks, a) + auRemovedText(x.removed, A.data.keep));
-          auLoad(); refreshApp();
-        });
-      });
-    },
     'au-run': function () {
       var A = S.auto, s = auSuite();
       if (!s) return;
       A.screen = 'start'; A.starting = false; A.targets = {};
       clearForm('au:rn:'); clearForm('au:in:');
-      var names = S.app.books.map(function (b) { return b.name; });
-      S.form['au:rn:book'] = names.indexOf(book()) >= 0 ? book() : names[0] || '';
+      S.form['au:rn:book'] = book(); // results go to the workbook open
       auTargets(S.form['au:rn:book'], function () { auDefaults('rn'); });
       auRunFormLoad(s);
       render();
@@ -5008,7 +4970,7 @@
     'au-run-start': function () {
       var A = S.auto, s = auSuite(), a = auAttachChosen('rn');
       if (!s) return;
-      if (!a) { toast('Choose the workbook, test suite and test cycle the results belong to.', 'bad'); return; }
+      if (!a) { toast('Choose the test suite and test cycle the results belong to.', 'bad'); return; }
       var fl = auRunFields(s);
       if (!fl) { toast('Wait for the run form of the branch to load.', 'bad'); return; }
       var inputs = {};
@@ -5079,7 +5041,7 @@
     'au-gh-import': function () {
       var A = S.auto, a = auAttachChosen('im'), runId = val('au:gh:run', '');
       if (!runId) { toast('Choose the GitHub run to bring in.', 'bad'); return; }
-      if (!a) { toast('Choose the workbook, test suite and test cycle the results belong to.', 'bad'); return; }
+      if (!a) { toast('Choose the test suite and test cycle the results belong to.', 'bad'); return; }
       A.busy = true;
       render();
       TR.http('POST', '/api/automation/github/import', { suite: A.suite, runId: Number(runId), book: a.book, tab: a.tab, cycle: a.cycle }).then(function (r) {
@@ -5116,8 +5078,7 @@
       var A = S.auto;
       A.screen = 'import'; A.file = null; A.busy = false; A.targets = {};
       clearForm('au:im:'); delete S.form['au:branch']; delete S.form['au:env'];
-      var names = S.app.books.map(function (b) { return b.name; });
-      S.form['au:im:book'] = names.indexOf(book()) >= 0 ? book() : names[0] || '';
+      S.form['au:im:book'] = book(); // results go to the workbook open
       auTargets(S.form['au:im:book'], function () { auDefaults('im'); });
       render();
       window.scrollTo(0, 0);
@@ -5126,7 +5087,7 @@
       var A = S.auto;
       A.screen = 'runs'; A.runId = ''; A.file = null; A.moving = false; A.editing = false; A.runForm = null;
       A.gh = auGhFresh();
-      clearForm('au:l:'); clearForm('au:mv:'); clearForm('au:rn:'); clearForm('au:in:'); clearForm('au:lk:'); clearForm('au:gh:');
+      clearForm('au:l:'); clearForm('au:mv:'); clearForm('au:rn:'); clearForm('au:in:'); clearForm('au:gh:');
       render();
       window.scrollTo(0, 0);
     },
@@ -5174,7 +5135,7 @@
     'au-import-save': function () {
       var A = S.auto, f = A.file, a = auAttachChosen('im');
       if (!f || !f.preview) { toast('Choose a results file first.', 'bad'); return; }
-      if (!a) { toast('Choose the workbook, test suite and test cycle the results belong to.', 'bad'); return; }
+      if (!a) { toast('Choose the test suite and test cycle the results belong to.', 'bad'); return; }
       var q = '?suite=' + enc(A.suite) + '&book=' + enc(a.book) + '&tab=' + enc(a.tab) + '&cycle=' + enc(a.cycle) +
         '&branch=' + enc(String(val('au:branch', '')).trim()) + '&env=' + enc(String(val('au:env', '')).trim());
       A.busy = true;
@@ -5199,7 +5160,8 @@
         if (!r.ok) { toast(r.error, 'bad'); return; }
         auLinkClose();
         A.suite = r.suite.id;
-        toast((r.created ? 'Linked “' : 'Saved “') + r.suite.name + '”.');
+        var dr = r.dropped && r.dropped.runs ? ' Deleted ' + plural(r.dropped.runs, 'run') + ' in ' + r.dropped.books.map(bookTitle).join(' and ') + ' and took back what ' + (r.dropped.runs === 1 ? 'it' : 'they') + ' wrote.' : '';
+        toast((r.created ? 'Linked “' : 'Saved “') + r.suite.name + '”.' + dr);
         auLoad(); refreshApp(); // the Automation tab shows in its workbooks
       });
     },
@@ -5391,10 +5353,6 @@
     // Setup › Access › Users: a row's dropdowns (their bind is u:<what>:<person id>)
     'team-role': function (el) { teamCall('/api/team/people/update', { id: personOf(el), role: el.value }); },
     'team-books': function (el) { teamCall('/api/team/people/update', { id: personOf(el), books: el.value && el.value !== 'all' ? [el.value] : 'all' }); },
-    'team-suites': function (el) {
-      if (el.value === 'multi') return; // several suites, set elsewhere: kept as they are
-      teamCall('/api/team/people/automation', { id: personOf(el), automationSuites: el.value === 'all' || el.value === 'none' ? el.value : [el.value.replace(/^s:/, '')] });
-    }
   };
   function personOf(el) { return String(el.bind || '').split(':').slice(2).join(':'); }
 

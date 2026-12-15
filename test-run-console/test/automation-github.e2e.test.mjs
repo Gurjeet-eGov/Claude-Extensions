@@ -47,7 +47,7 @@ test('Automation with GitHub Actions in a browser', { skip: !chromium && 'Playwr
   page.on('pageerror', (e) => errors.push(e.message));
   const toast = (text, timeout) => page.locator('.toast', { hasText: text }).first().waitFor(timeout ? { timeout } : undefined);
   try {
-    await t.test('Link a suite: Check, the workflow and its results artifact, ⤒ Import Results, Save', async () => {
+    await t.test('Link a suite: Check, the workflow and its results artifact, Save; then ⤒ Import Results › GitHub Run into the workbook open', async () => {
       // no suite yet: no Automation tab; suites are linked in Setup › Automation › + Add
       await page.goto(`${base}?view=setup`);
       assert.equal(await page.locator('.nav [data-view=automation]').count(), 0, 'no Automation tab without a suite');
@@ -60,20 +60,30 @@ test('Automation with GitHub Actions in a browser', { skip: !chromium && 'Playwr
       await page.locator('#au_l_art > .grow', { hasText: 'test-results' }).waitFor();
       assert.equal(await page.locator('#au_l_env > .grow').textContent(), 'environment', 'an input called environment is guessed');
       await page.locator('#auName').fill('CMS Automation');
-      await page.locator('#au_lk_cycle > .grow', { hasText: 'Cycle v2.12' }).waitFor();
-      await page.locator('.au-foot [data-action=au-gh-import-latest]').click();
-      await page.locator('.check-line.ok', { hasText: '✓ Read 5 tests from run #211' }).waitFor();
-      await toast('Linked “CMS Automation” and imported its latest run into CMS 2.20.1 › Cycle v2.12.');
+      // three steps: Repository, Workbook and results, Extras; no Attach Workbook, no ⤒ Import Results in the popup
+      assert.deepEqual((await page.locator('.au-link-pop .step-title').allTextContents()).map((x) => x.replace(/^\d/, '').trim()), ['Repository', 'Workbook and results', 'Extras (optional)']);
+      assert.deepEqual((await page.locator('.au-link-pop .au-foot button').allTextContents()).map((x) => x.trim()), ['Cancel', 'Save']);
+      assert.equal(await page.locator('.au-link-pop .filter-tags').count(), 0, 'the workbooks are ticked in the list, not shown as tags');
       await page.locator('.au-foot [data-action=au-link-save]').click();
-      await toast('Saved “CMS Automation”.');
+      await toast('Linked “CMS Automation”.');
       await page.locator('.nav [data-view=automation]').click(); // the tab shows now: the workbook has a suite
+      await page.locator('.auto-head', { hasText: 'workflow Integration tests' }).waitFor();
+      // the latest run, into the workbook open: no Workbook dropdown, only Test suite and Test cycle
+      await page.getByRole('button', { name: '⤒ Import Results' }).click();
+      await page.getByRole('button', { name: 'GitHub Run' }).click();
+      await page.locator('#au_gh_run > .grow', { hasText: '#211' }).waitFor();
+      await page.locator('.results-to', { hasText: 'Results go to CMS Sign Off (sample), the workbook open at the top right.' }).waitFor();
+      assert.equal(await page.locator('#au_im_book').count(), 0);
+      await page.locator('#au_im_cycle > .grow', { hasText: 'Cycle v2.12' }).waitFor();
+      await page.getByRole('button', { name: 'Import Results', exact: true }).click();
+      await toast('Imported 5 tests from run #211 into CMS 2.20.1 › Cycle v2.12.');
       await page.locator('.auto-head', { hasText: 'workflow Integration tests' }).waitFor();
       const actions = (await page.locator('.auto-head .row button').allTextContents()).map((x) => x.trim());
       assert.deepEqual(actions, ['✎ Edit', '⤒ Import Results', '▶ Run'], '▶ Run is the primary one, with no …');
       assert.equal(await page.locator('.auto-head .row button.primary').textContent(), '▶ Run');
     });
 
-    await t.test('▶ Run: branch, the workflow\'s options, Workbook › Test suite › Test cycle; the run is followed until its results come in', async () => {
+    await t.test('▶ Run: branch, the workflow\'s options, Test suite › Test cycle in the workbook open; the run is followed until its results come in', async () => {
       await page.getByRole('button', { name: '▶ Run' }).click();
       await page.locator('h2', { hasText: 'Start a run' }).waitFor();
       await page.locator('#au_rn_branch > .grow', { hasText: 'master' }).waitFor();
@@ -94,7 +104,8 @@ test('Automation with GitHub Actions in a browser', { skip: !chromium && 'Playwr
       await page.locator('.multi-pop .dd-item', { hasText: 'master' }).click();
       await page.locator('#au_in_headed').check();
       assert.equal(await page.locator('#au_in_scope > .grow').textContent(), 'api');
-      await page.locator('.secrets-note', { hasText: 'GitHub environment net_two' }).waitFor();
+      assert.equal(await page.locator('.secrets-note').count(), 0, 'no line about secrets');
+      await page.locator('.results-to', { hasText: 'Results go to CMS Sign Off (sample)' }).waitFor();
       await page.locator('#au_rn_cycle > .grow', { hasText: 'Cycle v2.12' }).waitFor();
       await page.getByRole('button', { name: 'Start Run' }).click();
       await toast('Starting in GitHub Actions');

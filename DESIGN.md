@@ -151,7 +151,7 @@ Sizes: 30px high by default, 13px text, padding `5px 11px`. Round icons and icon
 
 The model is **Run › Test Type**; `dropdown()` in `client.js` draws every one.
 
-- **Multiple choice:** a list of checkboxes. The field reads **Select** while nothing is ticked and **4 Selected** once four are. The ticked options show under the field as tags, each with a ✕. In a filter, nothing ticked means all.
+- **Multiple choice:** a list of checkboxes. The field reads **Select** while nothing is ticked and **4 Selected** once four are. The ticked options show under the field as tags, each with a ✕. In a filter, nothing ticked means all. Where the field already sits in a busy form (a suite's **Workbooks** in Link a suite and ✎ Edit), no tags: the checkboxes alone (`noTags`).
 - **Single choice:** the same field and list, minus the tags. The field reads the option chosen (**Select** before one is chosen).
 - **A value that may be left empty** (`clearable`: Feature and Sub feature in Edit, in a tab with both columns): the list starts with **None**, in `--muted` text, which empties it; the field then reads **None**.
 - **Options** are rows of 13px text, 6px 8px padding (about 30px high), tinted `--accent-weak` on hover; the chosen one is tinted with `--accent` text.

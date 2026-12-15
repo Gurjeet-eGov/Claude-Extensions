@@ -51,7 +51,7 @@ async function start({ fake = fakeRepo(), sheets, findTimeoutMs } = {}) {
         { id: 'v1', name: 'Meera', role: 'viewer', hash: hashKey(KEYS.viewer) },
         { id: 't1', name: 'Priya', role: 'tester', hash: hashKey(KEYS.tester) },
         { id: 't2', name: 'Ravi', role: 'tester', hash: hashKey(KEYS.norun), startRuns: false },
-        { id: 't3', name: 'Asha', role: 'tester', hash: hashKey(KEYS.other), automationSuites: ['some-other-suite'] },
+        { id: 't3', name: 'Asha', role: 'tester', hash: hashKey(KEYS.other), automationSuites: 'none' }, // Automation off
         { id: 't4', name: 'Rahul', role: 'tester', hash: hashKey(KEYS.nobook), books: ['Bomet UAT.xlsx'] },
       ] },
     }));
@@ -265,7 +265,7 @@ test('who may: viewers, testers without Start runs, suites not shared, workbooks
     const runBody = { suite: suite.id, branch: 'master', inputs: {}, ...ATTACH };
     assert.equal((await s.req('POST', '/api/automation/github/run', runBody, KEYS.viewer)).status, 403);
     assert.equal((await s.req('POST', '/api/automation/github/run', runBody, KEYS.norun)).status, 403);
-    assert.equal((await s.req('POST', '/api/automation/github/run', runBody, KEYS.other)).code, 'NO_SUITE', 'a suite not shared with them');
+    assert.equal((await s.req('POST', '/api/automation/github/run', runBody, KEYS.other)).code, 'NO_SUITE', 'Automation off for them');
     assert.equal((await s.req('POST', '/api/automation/github/run', runBody, KEYS.nobook)).code, 'FORBIDDEN', 'a workbook not shared with them');
     assert.equal((await s.req('POST', '/api/automation/github/import', { suite: suite.id, ...ATTACH }, KEYS.viewer)).status, 403);
     assert.equal((await s.req('POST', '/api/automation/github/check', { repo: REPO }, KEYS.viewer)).status, 403);

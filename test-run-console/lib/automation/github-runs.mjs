@@ -374,9 +374,11 @@ export function createGithubRuns(ctx) {
     if (envInput && !w.inputs.some((x) => x.name === envInput)) throw err('BAD_INPUT', `“${w.name}” has no option called ${envInput}.`);
     if (!envInput) envInput = envFieldOf(w.inputs, ''); // none chosen: the workflow's environment field, when it has one
     const id = body.id ? String(body.id) : '';
-    const saved = store.saveSuite({ id, name: body.name, repo: full, casePattern: body.casePattern, masking: body.masking, books: ctx.checkBooks ? ctx.checkBooks(body.books, person) : undefined }, { by: person.name });
+    const saved = store.saveSuite({ id, name: body.name, repo: full, casePattern: body.casePattern, masking: body.masking, books: ctx.checkBooks ? ctx.checkBooks(body.books, person, id) : undefined }, { by: person.name });
     const suite = store.setGithub(saved.id, { workflowId: w.id, workflowPath: w.path, workflow: w.name, inputs: w.inputs, artifact: clip(body.artifact, 140) || 'test-results', envInput, defaultBranch: w.defaultBranch });
-    return { suite, created: !id };
+    // runs kept in a workbook the suite no longer belongs to go, with what they wrote there
+    const dropped = ctx.dropRunsOutside ? await ctx.dropRunsOutside(suite) : { runs: 0, books: [] };
+    return { suite, created: !id, dropped };
   }
 
   // ------------------------------------------------------------------ bring a run in

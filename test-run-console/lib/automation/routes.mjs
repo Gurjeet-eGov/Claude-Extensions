@@ -72,16 +72,37 @@ export function createAutomation(ctx) {
 
   /**
    * The workbooks a suite is linked to, from a request: workbook file names that exist and this person
-   * may open, at least one. undefined when the request names none (the suite keeps its own).
+   * may open, plus the suite's own workbooks this person can't open (those stay: nobody drops a workbook
+   * they can't see). At least one. undefined when the request names none (the suite keeps its own).
    */
-  function checkBooks(given, person) {
+  function checkBooks(given, person, suiteId) {
     if (given === undefined) return undefined;
-    const names = new Set(lib.list().map((b) => b.name));
+    const names = lib.list().map((b) => b.name);
+    const known = new Set(names);
     const list = [...new Set((Array.isArray(given) ? given : []).map((b) => clip(b, 260)).filter(Boolean))];
-    const bad = list.find((b) => !names.has(b) || !mayOpen(person, b));
+    const bad = list.find((b) => !known.has(b) || !mayOpen(person, b));
     if (bad) throw Object.assign(new Error(`“${bad.replace(/\.xlsx$/i, '')}” is not a workbook you can open in Test Run.`), { code: 'BAD_INPUT' });
-    if (!list.length) throw Object.assign(new Error('Choose the workbooks this suite belongs to: its results show only there.'), { code: 'BAD_INPUT' });
-    return list;
+    const was = suiteId ? store.suite(String(suiteId)) : null;
+    const hidden = was ? (was.books == null ? names : was.books).filter((b) => known.has(b) && !mayOpen(person, b)) : [];
+    const all = [...list, ...hidden.filter((b) => !list.includes(b))];
+    if (!all.length) throw Object.assign(new Error('Choose the workbooks this suite belongs to: its results show only there.'), { code: 'BAD_INPUT' });
+    return all;
+  }
+
+  /**
+   * After a suite's workbooks change: its kept runs attached to a workbook it no longer belongs to are
+   * deleted, and what they wrote in that workbook's test cases is taken back. Resolves { runs, books }.
+   */
+  async function dropRunsOutside(suite) {
+    if (!suite || !Array.isArray(suite.books)) return { runs: 0, books: [] };
+    const gone = store.index().filter((m) => m.suiteId === suite.id && !suite.books.includes(m.attach.book));
+    const books = [];
+    for (const m of gone) {
+      store.remove(m.id);
+      await clearAutomated(m);
+      if (!books.includes(m.attach.book)) books.push(m.attach.book);
+    }
+    return { runs: gone.length, books };
   }
 
   /** The workbooks with at least one suite this person may see (the Automation tab shows only there). */
@@ -208,7 +229,7 @@ export function createAutomation(ctx) {
   }
 
   // GitHub Actions: link a suite to its workflow, start and follow runs, import them
-  const github = createGithubRuns({ ...ctx, store, checkAttach, checkBooks, keep, jsonBody, writeAutomated });
+  const github = createGithubRuns({ ...ctx, store, checkAttach, checkBooks, dropRunsOutside, keep, jsonBody, writeAutomated });
 
   // Suites linked before suites had workbooks: they belong to the workbooks their runs (kept, or
   // started from Test Run) are attached to. One with no run anywhere stays in every workbook until changed.
@@ -238,8 +259,8 @@ export function createAutomation(ctx) {
     if (path === '/api/automation/suites') {
       const body = await jsonBody(req);
       if (body.id && !canSeeSuite(person, String(body.id))) return forbid('That suite is not shared with you.');
-      const suite = store.saveSuite({ id: body.id ? String(body.id) : '', name: body.name, repo: body.repo, casePattern: body.casePattern, masking: body.masking, books: checkBooks(body.books, person) }, { by: person.name });
-      return okJson({ suite, created: !body.id });
+      const suite = store.saveSuite({ id: body.id ? String(body.id) : '', name: body.name, repo: body.repo, casePattern: body.casePattern, masking: body.masking, books: checkBooks(body.books, person, body.id) }, { by: person.name });
+      return okJson({ suite, created: !body.id, dropped: await dropRunsOutside(suite) });
     }
     if (path === '/api/automation/preview' || path === '/api/automation/import') {
       const files = await uploadFiles(req, url); // read first, so an answer never cuts a big upload short

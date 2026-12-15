@@ -527,17 +527,17 @@ export function createServer({ sheetsDir = join(ROOT, 'sheets'), tunnelBin, ghPa
       return teamInfo(extra);
     }
     if (path === '/api/team/people/automation') {
-      // What a person may do with automated suites: whose results they see, and whether they start runs.
-      const { automationSuites: suites, startRuns } = body;
-      if (suites === undefined && startRuns === undefined) return { ok: false, code: 'BAD_INPUT', error: 'Choose their automated suites, or whether they start runs.' };
-      if (suites !== undefined) {
-        const known = new Set(linkedSuites().map((x) => x.id));
-        const ok = suites === 'all' || suites === 'none' || (Array.isArray(suites) && suites.every((id) => typeof id === 'string' && known.has(id)));
-        if (!ok) return { ok: false, code: 'BAD_INPUT', error: 'Choose a linked suite, All suites or None.' };
-      }
+      // What a person may do with automated suites: Automation on or off (they see the suites of the
+      // workbooks they can open), and whether they start runs. automationSuites 'all' / 'none' is the same.
+      const { automation, startRuns } = body;
+      const suites = automation !== undefined ? automation : body.automationSuites;
+      if (suites === undefined && startRuns === undefined) return { ok: false, code: 'BAD_INPUT', error: 'Choose whether they see automation, or whether they start runs.' };
+      if (suites !== undefined && ![true, false, 'all', 'none'].includes(suites)) return { ok: false, code: 'BAD_INPUT', error: 'Automation is on or off.' };
       if (startRuns !== undefined && typeof startRuns !== 'boolean') return { ok: false, code: 'BAD_INPUT', error: 'Start runs is on or off.' };
       if (startRuns === true && p.role === 'viewer') return { ok: false, code: 'BAD_INPUT', error: `${p.name} has View only, which never starts runs. Give them Update status first.` };
-      if (suites !== undefined) p.automationSuites = cleanSuites(suites);
+      const autoOn = suites === undefined ? cleanSuites(p.automationSuites) !== 'none' : cleanSuites(suites === true ? 'all' : suites) !== 'none';
+      if (startRuns === true && !autoOn) return { ok: false, code: 'BAD_INPUT', error: `${p.name} has Automation off. Turn it on first.` };
+      if (suites !== undefined) p.automationSuites = cleanSuites(suites === true ? 'all' : suites);
       if (startRuns !== undefined) p.startRuns = startRuns;
       saveApp();
       return teamInfo();

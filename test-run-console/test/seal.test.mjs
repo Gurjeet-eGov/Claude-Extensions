@@ -33,20 +33,20 @@ test('an invite key gives the same age identity in Node and in the browser copy'
   assert.deepEqual(cleanLock({ identity: 'nope' }), {});
 });
 
-test('recipients: host, admin, and people with the workbook and the suite; viewers included; removed people and keyless links not', async () => {
+test('recipients: host, admin, and people with the workbook and Automation on; viewers included; removed people and keyless links not', async () => {
   const host = await newIdentity();
   const all = person('all');
   const viewer = person('viewer', { role: 'viewer' });
   const otherBook = person('otherBook', { books: ['Other.xlsx'] });
   const thisBook = person('thisBook', { books: ['CMS.xlsx'] });
   const noSuites = person('noSuites', { automationSuites: 'none' });
-  const otherSuite = person('otherSuite', { automationSuites: ['notif'] });
+  const oldList = person('oldList', { automationSuites: ['notif'] }); // a list from before suites had workbooks: on
   const thisSuite = person('thisSuite', { automationSuites: ['cms'] });
   const keyless = { ...person('keyless'), key: '' };
   const adminKey = newKey();
-  const team = normalizeTeam({ enabled: true, admin: { hash: hashKey(adminKey), key: adminKey }, people: [all, viewer, otherBook, thisBook, noSuites, otherSuite, thisSuite, keyless] });
+  const team = normalizeTeam({ enabled: true, admin: { hash: hashKey(adminKey), key: adminKey }, people: [all, viewer, otherBook, thisBook, noSuites, oldList, thisSuite, keyless] });
   const who = await recipientsFor(RUN, { team, hostIdentity: host });
-  assert.deepEqual(who.map((r) => r.who).sort(), ['admin', 'all', 'host', 'thisBook', 'thisSuite', 'viewer'].sort());
+  assert.deepEqual(who.map((r) => r.who).sort(), ['admin', 'all', 'host', 'oldList', 'thisBook', 'thisSuite', 'viewer'].sort());
   const byWho = Object.fromEntries(who.map((r) => [r.who, r.recipient]));
   assert.equal(byWho.viewer, await recipientOf(identityFromKey(viewer.key)));
   assert.equal(byWho.admin, await recipientOf(identityFromKey(adminKey)));

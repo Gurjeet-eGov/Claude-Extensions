@@ -143,7 +143,7 @@ test('unlinking a suite deletes its runs; a lost index is read back from the run
   assert.equal(again.removeSuite('nope'), null);
 });
 
-test('access: automated suites (all, none, a list) and starting runs; the host always', () => {
+test('access: Automation on or off (an old list of suites reads as on) and starting runs; the host always', () => {
   const owner = { role: 'owner' };
   const tester = { role: 'tester' };
   const viewer = { role: 'viewer' };
@@ -151,13 +151,14 @@ test('access: automated suites (all, none, a list) and starting runs; the host a
   assert.equal(canSeeSuite(tester, 'cms'), true, 'no field yet: all suites');
   assert.equal(canSeeSuite({ role: 'tester', automationSuites: 'all' }, 'cms'), true);
   assert.equal(canSeeSuite({ role: 'tester', automationSuites: 'none' }, 'cms'), false);
-  assert.equal(canSeeSuite({ role: 'viewer', automationSuites: ['notif'] }, 'cms'), false);
-  assert.equal(canSeeSuite({ role: 'viewer', automationSuites: ['notif'] }, 'notif'), true);
+  assert.equal(canSeeSuite({ role: 'viewer', automationSuites: ['notif'] }, 'cms'), true, 'a list from before suites had workbooks: on');
+  assert.equal(canSeeSuite({ role: 'viewer', automationSuites: [] }, 'cms'), false, 'an empty list: off');
   assert.equal(canSeeSuite({ role: 'owner', automationSuites: 'none' }, 'cms'), true);
   assert.equal(canSeeSuite(null, 'cms'), false);
   assert.equal(canAct(owner), true);
   assert.equal(canAct(tester), true, 'a tester may by default');
   assert.equal(canAct({ role: 'tester', startRuns: false }), false);
+  assert.equal(canAct({ role: 'tester', automationSuites: 'none' }), false, 'Start runs needs Automation on');
   assert.equal(canAct(viewer), false);
   assert.equal(canAct({ role: 'viewer', startRuns: true }), false, 'never for View only');
   assert.equal(canAct(null), false);

@@ -17,9 +17,11 @@
 //   tester - marks results, changes and retires cases, writes up findings
 //   viewer - follows the run and the summary (managers); changes nothing
 // Each person also has, for automated suites:
-//   automationSuites - whose automated results they see: 'all' (the default), 'none',
-//                      or a list of linked suite ids (sheets/.testrun/automation/suites.json)
-//   startRuns        - may start runs and import results (testers by default; never a viewer)
+//   automationSuites - Automation on ('all', the default: every automated suite of the workbooks they
+//                      can open, as set in Setup › Automation) or off ('none'). A list of suite ids,
+//                      from before suites belonged to workbooks, reads as on.
+//   startRuns        - may start runs and import results (testers by default; never a viewer), while
+//                      Automation is on
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 
 export const ROLES = ['tester', 'viewer'];
@@ -114,16 +116,14 @@ export function normalizeTeam(t = {}) {
 const suiteId = (x) => (typeof x === 'string' && x.trim().length <= 100 && !/[\u0000-\u001f]/.test(x) ? x.trim() : '');
 
 /**
- * Whose automated results a person sees: 'all' (also for nothing or ''), 'none', or a list of
- * linked suite ids (an empty list sees none). Ids of suites unlinked since are kept here and
- * ignored where the list is shown or used.
+ * Whether a person sees automated results: 'all' (on, the default) or 'none' (off). Which suites that
+ * is follows the workbooks they can open. A list of suite ids (from before suites belonged to
+ * workbooks) reads as on; an empty one as off.
  */
 export function cleanSuites(v) {
-  if (v == null || v === '' || v === 'all') return 'all';
-  if (v === 'none') return 'none';
-  if (!Array.isArray(v) && typeof v !== 'string') return 'all';
-  const ids = [...new Set((Array.isArray(v) ? v : [v]).map(suiteId).filter(Boolean))].slice(0, 50);
-  return ids.length ? ids : 'none';
+  if (v === 'none' || v === false) return 'none';
+  if (Array.isArray(v)) return v.some((x) => suiteId(x)) ? 'all' : 'none';
+  return 'all';
 }
 
 /** May someone with this role start runs and import results? Never View only; testers unless turned off. */

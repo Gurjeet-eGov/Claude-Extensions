@@ -296,6 +296,40 @@ test('a suite belongs to workbooks: the Automation tab, imports and moves follow
   } finally { s.close(); }
 });
 
+test('a suite\'s workbooks: an edit keeps the ones the editor can\'t open; a workbook taken out takes that suite\'s runs there with it', async () => {
+  const s = await start();
+  try {
+    const OTHER = 'Bomet UAT.xlsx';
+    writeFileSync(join(s.sheets, OTHER), await buildSampleXlsx());
+    const call2 = (fn, ...args) => s.req('POST', `/api/call/${fn}`, { body: { book: OTHER, args } });
+    const boot2 = await call2('api_bootstrap');
+    await call2('api_saveSetup', { tabs: boot2.tabs.map((t) => ({ name: t.name, ...t.detected })) });
+    const cms = (await s.req('POST', '/api/automation/suites', { body: { name: 'CMS Automation', books: [BOOK, OTHER] } })).suite;
+    const notif = (await s.req('POST', '/api/automation/suites', { body: { name: 'Notifications', books: [BOOK] } })).suite;
+    const inBook = await s.importFile(cms.id, 'r.xml', fx('playwright-junit.xml'));
+    const inOther = await s.importFile(cms.id, 'r.xml', fx('playwright-junit.xml'), { book: OTHER, tab: TAB, cycle: 'v2.12' });
+    const notifRun = await s.importFile(notif.id, 'r.xml', fx('playwright-junit.xml'));
+    assert.deepEqual([inBook.ok, inOther.ok, notifRun.ok], [true, true, true]);
+
+    // Rahul opens Bomet UAT only: his edit keeps CMS Sign Off, which he can't see, and can't add it
+    const rahul = await s.req('POST', '/api/automation/suites', { body: { id: cms.id, name: 'CMS Automation', books: [OTHER] }, key: KEYS.outsider });
+    assert.equal(rahul.ok, true, rahul.error);
+    assert.deepEqual(rahul.suite.books.slice().sort(), [BOOK, OTHER].sort(), 'the workbook he can\'t open stays');
+    assert.deepEqual(rahul.dropped, { runs: 0, books: [] });
+    assert.equal((await s.req('POST', '/api/automation/suites', { body: { id: cms.id, name: 'CMS Automation', books: [OTHER, BOOK] }, key: KEYS.outsider })).code, 'BAD_INPUT', 'nor can he tick it');
+    const none = await s.req('POST', '/api/automation/suites', { body: { id: cms.id, name: 'CMS Automation', books: [] }, key: KEYS.outsider });
+    assert.deepEqual([none.ok, none.suite.books], [true, [BOOK]], 'unticking his only one leaves the suite in the one he can\'t open');
+    assert.deepEqual(none.dropped, { runs: 1, books: [OTHER] }, 'and its run there goes');
+
+    // the host takes CMS Sign Off out too, keeping Bomet UAT: the suite's run in CMS Sign Off goes; the other suite's stays
+    const moved = await s.req('POST', '/api/automation/suites', { body: { id: cms.id, name: 'CMS Automation', books: [OTHER] } });
+    assert.deepEqual([moved.suite.books, moved.dropped], [[OTHER], { runs: 1, books: [BOOK] }]);
+    const left = (await s.req('GET', '/api/automation')).runs.map((r) => r.id);
+    assert.deepEqual(left, [notifRun.run.id], 'only the other suite\'s run is kept');
+    assert.equal((await s.req('POST', '/api/automation/suites', { body: { id: cms.id, name: 'CMS Automation 2' } })).dropped.runs, 0, 'a save that leaves the workbooks alone drops nothing');
+  } finally { s.close(); }
+});
+
 test('a suite linked before suites had workbooks belongs to the workbooks its runs are attached to', async () => {
   const s = await start();
   try {

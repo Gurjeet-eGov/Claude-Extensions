@@ -71,7 +71,7 @@ test('Automation end to end in a browser', { skip: !chromium && 'Playwright not 
       await page.locator('td.no-data', { hasText: 'No runs yet' }).waitFor();
     });
 
-    await t.test('Import results: a file chosen is read at once; the run is attached to Workbook › Test suite › Test cycle', async () => {
+    await t.test('Import results: a file chosen is read at once; the run is attached to Test suite › Test cycle in the workbook open', async () => {
       const suite = (await req('GET', '/api/automation')).suites[0].id;
       const q = `suite=${suite}&name=results.xml&book=${encodeURIComponent(BOOK)}&tab=${encodeURIComponent(TAB)}&cycle=v2.12&branch=master&env=net_two`;
       assert.equal((await req('POST', `/api/automation/import?${q}`, Buffer.from(earlier), true)).ok, true);
@@ -79,7 +79,8 @@ test('Automation end to end in a browser', { skip: !chromium && 'Playwright not 
       await page.locator('td', { hasText: BEFORE }).first().waitFor();
       await page.getByRole('button', { name: '⤒ Import Results' }).click();
       await page.locator('h2', { hasText: 'Import results' }).waitFor();
-      assert.equal(await page.locator('#au_im_book > .grow').textContent(), 'CMS Sign Off (sample)');
+      await page.locator('.results-to', { hasText: 'Results go to CMS Sign Off (sample), the workbook open at the top right.' }).waitFor();
+      assert.equal(await page.locator('#au_im_book').count(), 0, 'no Workbook dropdown: the workbook open');
       await page.locator('#au_im_tab > .grow', { hasText: TAB }).waitFor();
       assert.equal(await page.locator('#au_im_cycle > .grow').textContent(), 'Cycle v2.12');
       assert.ok(await page.getByRole('button', { name: 'Import Results', exact: true }).isDisabled(), 'no file yet');

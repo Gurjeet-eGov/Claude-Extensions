@@ -32,7 +32,7 @@ async function start() {
       p('p1', 'Priya', KEYS.priya),
       p('m1', 'Meera', KEYS.meera, { role: 'viewer' }),
       p('r1', 'Rahul', KEYS.rahul, { books: ['Bomet UAT.xlsx'] }), // another workbook only
-      p('n1', 'Nina', KEYS.notif, { automationSuites: ['notifications'] }), // another suite only
+      p('n1', 'Nina', KEYS.notif, { automationSuites: 'none' }), // Automation off
     ] },
   }));
   writeFileSync(join(sheets, BOOK), await buildSampleXlsx());
@@ -79,7 +79,7 @@ test('Summary › Automated and the Auto badges: the latest run attached to the 
     assert.deepEqual(d.coverage, { total: 18, covered: 2, passing: 1, failing: 1, skipped: 0 });
     // another cycle of the same suite: nothing there
     assert.equal((await s.cycle({ cycle: 'v2.11' })).latest, null);
-    // access: a viewer reads it; someone without the workbook is refused; someone without the suite sees none
+    // access: a viewer reads it; someone without the workbook is refused; someone with Automation off sees none
     assert.equal((await s.cycle({ cycle: 'v2.12' }, KEYS.meera)).latest.id, second.run.id);
     assert.equal((await s.cycle({ cycle: 'v2.12' }, KEYS.rahul)).status, 403);
     const other = await s.cycle({ cycle: 'v2.12' }, KEYS.notif);
@@ -116,7 +116,7 @@ test('publish: only kept runs of the published workbooks, locked to who may see 
     assert.equal(priya.detail.canAct, false);
     assert.ok(await openRun(sealed(r3.run.id), identityFromKey(KEYS.meera)), 'a viewer opens it');
     assert.equal(await openRun(sealed(r3.run.id), identityFromKey(KEYS.rahul)), null, 'not without the workbook');
-    assert.equal(await openRun(sealed(r3.run.id), identityFromKey(KEYS.notif)), null, 'not without the suite');
+    assert.equal(await openRun(sealed(r3.run.id), identityFromKey(KEYS.notif)), null, 'not with Automation off');
     assert.equal(await openRun(sealed(r3.run.id), identityFromKey(newKey())), null, 'not a stranger');
     const app = JSON.parse(readFileSync(join(s.sheets, '.testrun', 'app.json'), 'utf8'));
     assert.match(app.lock.identity, /^AGE-SECRET-KEY-1/, 'the host\'s own key, in app.json');

@@ -204,44 +204,40 @@ test('a teammate can be given one workbook instead of all', async () => {
   } finally { s.close(); }
 });
 
-test('Access › Users: each person\'s automated suites and Start runs, set by the owner only', async () => {
+test('Access › Users: each person\'s Automation (on or off) and Start runs, set by the owner only', async () => {
   const s = await start();
   try {
     await s.local('POST', '/api/team', { enabled: true, mode: 'fixed', fixedUrl: s.fixed });
-    // No suite linked yet: only All suites and None
     const before = await s.local('POST', '/api/team/people', { name: 'Ravi', role: 'tester' });
     assert.deepEqual(before.suites, [], 'no suites.json: no linked suites');
     const ravi = before.people.find((p) => p.name === 'Ravi');
-    assert.deepEqual([ravi.automationSuites, ravi.startRuns], ['all', true], 'a tester sees all suites and may start runs');
+    assert.deepEqual([ravi.automationSuites, ravi.startRuns], ['all', true], 'a tester has Automation on and may start runs');
     const id = ravi.id;
     const set = (body) => s.local('POST', '/api/team/people/automation', { id, ...body });
-    assert.equal((await set({ automationSuites: ['cms'] })).code, 'BAD_INPUT', 'no such suite yet');
-    assert.equal((await set({ automationSuites: 'none' })).people.find((p) => p.id === id).automationSuites, 'none');
-
-    // Suites linked in Setup › Automation (sheets/.testrun/automation/suites.json)
-    mkdirSync(join(s.sheets, '.testrun', 'automation'), { recursive: true });
-    writeFileSync(join(s.sheets, '.testrun', 'automation', 'suites.json'), JSON.stringify({ suites: [
-      { id: 'cms', name: 'CMS Automation', repo: 'o/cms' }, { id: 'notif', name: 'Notifications API' }, { name: 'no id: left out' },
-    ] }));
-    const one = await set({ automationSuites: ['cms'] });
-    assert.equal(one.ok, true, one.error);
-    assert.deepEqual(one.suites, [{ id: 'cms', name: 'CMS Automation' }, { id: 'notif', name: 'Notifications API' }], 'listed for the dropdown');
-    assert.deepEqual(one.people.find((p) => p.id === id).automationSuites, ['cms']);
-    for (const bad of [['cms', 'gone'], 'cms', 'everything', 42, null, [7], { id: 'cms' }]) {
-      assert.equal((await set({ automationSuites: bad })).code, 'BAD_INPUT', `refused: ${JSON.stringify(bad)}`);
+    const of = (r) => { const p = r.people.find((x) => x.id === id); return [p.automationSuites, p.startRuns]; };
+    // Automation off: no automated results, and no starting runs until it is on again
+    assert.deepEqual(of(await set({ automation: false })), ['none', true], 'Start runs is kept for when Automation is on again');
+    const refusedRuns = await set({ startRuns: true });
+    assert.deepEqual([refusedRuns.code, /Automation off/.test(refusedRuns.error)], ['BAD_INPUT', true], 'Start runs needs Automation on');
+    assert.deepEqual(of(await set({ automation: true })), ['all', true]);
+    assert.deepEqual(of(await set({ automationSuites: 'none' })), ['none', true], 'the old field, all or none, still works');
+    assert.deepEqual(of(await set({ automationSuites: 'all' })), ['all', true]);
+    for (const bad of [['cms'], 'cms', 'everything', 42, null, 'true', { id: 'cms' }]) {
+      assert.equal((await set({ automation: bad })).code, 'BAD_INPUT', `refused: ${JSON.stringify(bad)}`);
     }
-    assert.deepEqual((await s.local('GET', '/api/team')).people.find((p) => p.id === id).automationSuites, ['cms'], 'a refused change changes nothing');
+    assert.equal((await set({ automationSuites: ['cms'] })).code, 'BAD_INPUT', 'no lists of suites any more');
+    assert.deepEqual(of(await s.local('GET', '/api/team')), ['all', true], 'a refused change changes nothing');
     assert.equal((await set({})).code, 'BAD_INPUT', 'nothing to change');
     assert.equal((await set({ startRuns: 'yes' })).code, 'BAD_INPUT', 'Start runs is true or false');
     assert.equal((await set({ startRuns: false })).people.find((p) => p.id === id).startRuns, false);
-    assert.equal((await set({ startRuns: true, automationSuites: 'all' })).people.find((p) => p.id === id).startRuns, true, 'both at once');
+    assert.equal((await set({ startRuns: true, automation: true })).people.find((p) => p.id === id).startRuns, true, 'both at once');
 
     // View only never starts runs: forced off on the change, and refused after it
     const viewer = await s.local('POST', '/api/team/people/update', { id, role: 'viewer' });
     assert.deepEqual([viewer.people.find((p) => p.id === id).role, viewer.people.find((p) => p.id === id).startRuns], ['viewer', false]);
     const refused = await set({ startRuns: true });
     assert.deepEqual([refused.code, /View only/.test(refused.error)], ['BAD_INPUT', true]);
-    assert.equal((await set({ automationSuites: ['notif'] })).ok, true, 'a viewer still has suites whose results they see');
+    assert.equal((await set({ automation: true })).ok, true, 'a viewer still sees automated results');
     const back = await s.local('POST', '/api/team/people/update', { id, role: 'tester' });
     assert.equal(back.people.find((p) => p.id === id).startRuns, true, 'back to Update status: a tester\'s default');
     assert.equal((await s.local('POST', '/api/team/people/automation', { id: 'nobody', startRuns: false })).code, 'GONE');
@@ -259,7 +255,7 @@ test('Access › Users: each person\'s automated suites and Start runs, set by t
     const again = await start({ sheets: s.sheets });
     try {
       const p = (await again.local('GET', '/api/team')).people.find((x) => x.id === id);
-      assert.deepEqual([p.role, p.automationSuites, p.startRuns], ['tester', ['notif'], true]);
+      assert.deepEqual([p.role, p.automationSuites, p.startRuns], ['tester', 'all', true]);
     } finally { again.close(); }
   } finally { s.close(); }
 });
@@ -482,18 +478,19 @@ test('team helpers: invite links, keys, local requests, permissions, the Pages a
   assert.equal(cleanUrl('javascript:alert(1)'), '');
 });
 
-test('team helpers: automated suites and Start runs per person', () => {
-  assert.deepEqual([cleanSuites(), cleanSuites(''), cleanSuites('all'), cleanSuites('none'), cleanSuites([]), cleanSuites(['a', 'a', ' b ', '', 3])], ['all', 'all', 'all', 'none', 'none', ['a', 'b']]);
-  assert.deepEqual(cleanSuites('cms'), ['cms'], 'one id');
+test('team helpers: Automation on or off, and Start runs, per person', () => {
+  assert.deepEqual([cleanSuites(), cleanSuites(''), cleanSuites('all'), cleanSuites('none'), cleanSuites(false), cleanSuites([]), cleanSuites(['a', 'a', ' b ', '', 3])], ['all', 'all', 'all', 'none', 'none', 'none', 'all'],
+    'a list of suites from before suites had workbooks reads as on; an empty one as off');
+  assert.equal(cleanSuites('cms'), 'all', 'one id: on');
   assert.equal(cleanSuites({ x: 1 }), 'all', 'junk reads as the default');
   const team = normalizeTeam({ enabled: true });
   const t = addPerson(team, { name: 'T', role: 'tester' }).person;
   const v = addPerson(team, { name: 'V', role: 'viewer', startRuns: true }).person;
-  assert.deepEqual([t.automationSuites, t.startRuns], ['all', true], 'a tester: all suites, may start runs');
+  assert.deepEqual([t.automationSuites, t.startRuns], ['all', true], 'a tester: Automation on, may start runs');
   assert.deepEqual([v.automationSuites, v.startRuns], ['all', false], 'View only never starts runs, whatever was asked');
   // normalize keeps them (it drops unknown keys), and fills them in for people added before they existed
   const kept = normalizeTeam({ enabled: true, people: [{ ...t, automationSuites: ['cms'], startRuns: false, extra: 1 }, { ...v, startRuns: true }] }).people;
-  assert.deepEqual([kept[0].automationSuites, kept[0].startRuns, kept[0].extra], [['cms'], false, undefined]);
+  assert.deepEqual([kept[0].automationSuites, kept[0].startRuns, kept[0].extra], ['all', false, undefined], 'a saved list of suites reads as Automation on');
   assert.equal(kept[1].startRuns, false, 'a viewer stored with Start runs on is read as off');
   const { automationSuites: _a, startRuns: _s, ...older } = t;
   const old = normalizeTeam({ enabled: true, people: [older, { ...older, role: 'viewer' }] }).people;
@@ -512,16 +509,16 @@ test('team helpers: automated suites and Start runs per person', () => {
   assert.equal(p.role, 'tester', 'only the two roles');
   // What the page sees
   const pub = publicPeople({ people: [{ ...t, automationSuites: ['cms'], startRuns: false }] })[0];
-  assert.deepEqual([pub.automationSuites, pub.startRuns, 'key' in pub, 'hash' in pub], [['cms'], false, false, false]);
+  assert.deepEqual([pub.automationSuites, pub.startRuns, 'key' in pub, 'hash' in pub], ['all', false, false, false], 'a saved list reads as on');
   // For the automation routes
   assert.equal(maySeeSuite({ role: 'owner', automationSuites: 'none' }, 'cms'), true, 'the owner sees every suite');
   assert.equal(maySeeSuite({ role: 'viewer', automationSuites: 'all' }, 'cms'), true);
-  assert.equal(maySeeSuite({ role: 'tester', automationSuites: ['notif'] }, 'cms'), false);
+  assert.equal(maySeeSuite({ role: 'tester', automationSuites: ['notif'] }, 'cms'), true, 'a list from before: on, every suite of their workbooks');
   assert.equal(maySeeSuite({ role: 'tester', automationSuites: 'none' }, 'cms'), false);
   assert.equal(maySeeSuite(null, 'cms'), false);
   assert.equal(mayStartRuns({ role: 'owner' }, 'cms'), true);
   assert.equal(mayStartRuns({ role: 'tester', automationSuites: ['cms'], startRuns: true }, 'cms'), true);
-  assert.equal(mayStartRuns({ role: 'tester', automationSuites: ['notif'], startRuns: true }, 'cms'), false, 'only suites they see');
+  assert.equal(mayStartRuns({ role: 'tester', automationSuites: 'none', startRuns: true }, 'cms'), false, 'not with Automation off');
   assert.equal(mayStartRuns({ role: 'tester', automationSuites: 'all', startRuns: false }, 'cms'), false);
   assert.equal(mayStartRuns({ role: 'viewer', automationSuites: 'all', startRuns: true }, 'cms'), false, 'never View only');
 });
