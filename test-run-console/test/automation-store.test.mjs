@@ -3,7 +3,7 @@
 // workbook › test suite › cycle; delete; attaching to another cycle; who may see and act.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync, readdirSync, existsSync, unlinkSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, readFileSync, readdirSync, existsSync, unlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { gunzipSync } from 'node:zlib';
@@ -22,6 +22,19 @@ const fresh = () => {
   const sheets = mkdtempSync(join(tmpdir(), 'testrun-auto-'));
   return { sheets, store: new AutomationStore(sheets), dir: join(sheets, '.testrun', 'automation') };
 };
+
+test('a suite saved with one case-ID pattern reads as a list of one; saved again, as casePatterns only', () => {
+  const { store, dir } = fresh();
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(join(dir, 'suites.json'), JSON.stringify({ suites: [{ id: 'old', name: 'Old', casePattern: 'CMS/\\d+' }, { id: 'none', name: 'None' }] }));
+  assert.deepEqual(store.suites().map((s) => [s.id, s.casePatterns]), [['old', ['CMS/\\d+']], ['none', []]]);
+  const saved = store.saveSuite({ id: 'old', name: 'Old', casePatterns: ['CMS/\\d+', 'SEC/\\d+'] });
+  assert.deepEqual(saved.casePatterns, ['CMS/\\d+', 'SEC/\\d+']);
+  const onDisk = JSON.parse(readFileSync(join(dir, 'suites.json'), 'utf8')).suites[0];
+  assert.deepEqual([onDisk.casePatterns, 'casePattern' in onDisk], [['CMS/\\d+', 'SEC/\\d+'], false]);
+  assert.throws(() => store.saveSuite({ id: 'old', name: 'Old', casePatterns: ['CMS/\\d+', '('] }), (e) => e.code === 'BAD_INPUT' && /“\(”/.test(e.message));
+  assert.deepEqual(store.saveSuite({ id: 'old', name: 'Old', casePatterns: [] }).casePatterns, [], 'all removed');
+});
 
 test('suites.json keeps { suites: [{ id, name, ... }] }; names and patterns are checked', () => {
   const { store, dir } = fresh();

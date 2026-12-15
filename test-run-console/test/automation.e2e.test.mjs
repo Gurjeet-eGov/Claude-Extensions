@@ -58,10 +58,15 @@ test('Automation end to end in a browser', { skip: !chromium && 'Playwright not 
       await page.locator('.au-link-pop h2', { hasText: 'Link a suite' }).waitFor();
       await page.locator('#auRepo').fill('https://github.com/Gurjeet-eGov/CMS-Automation');
       await page.locator('#auName').fill('CMS Automation');
+      // a pattern typed and not added: Save adds it first, or says in red why it won't do
       await page.locator('#auPattern').fill('CMS/(\\d+');
       await page.getByRole('button', { name: 'Save', exact: true }).click();
-      await page.locator('.toast.bad', { hasText: 'case-ID pattern' }).waitFor();
-      await page.locator('#auPattern').fill('CMS/\\d+');
+      await page.locator('.au-link-pop .check-line.bad', { hasText: 'isn\'t a pattern Test Run can read' }).waitFor();
+      // an example ID, then Enter: a tag with the pattern it becomes
+      await page.locator('#auPattern').fill('CMS/01');
+      await page.locator('#auPattern').press('Enter');
+      await page.locator('.au-link-pop .filter-tag', { hasText: 'CMS/\\d+' }).waitFor();
+      await page.locator('.au-link-pop .check-line.ok', { hasText: 'CMS/01 became CMS/\\d+' }).waitFor();
       await page.getByRole('button', { name: 'Save', exact: true }).click();
       await toast('Linked “CMS Automation”.');
       await page.locator('.au-link-pop').waitFor({ state: 'detached' });

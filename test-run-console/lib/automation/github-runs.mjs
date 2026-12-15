@@ -4,11 +4,12 @@
 //
 //   POST /api/automation/github/check {repo}                 the repository, and its workflows with their Run workflow inputs
 //   POST /api/automation/github/artifacts {repo, workflowId}  the latest run's artifacts, and which hold a results file
-//   POST /api/automation/github/link {id?, name, repo, workflowId, artifact, envInput, casePattern, masking}
+//   POST /api/automation/github/link {id?, name, repo, workflowId, artifact, envInput, casePatterns, masking}
 //   GET  /api/automation/github/branches?suite=               the run form: branches and the repository's environments
 //   GET  /api/automation/github/form?suite=&branch=           the run form's fields on that branch (its own workflow file)
 //   GET  /api/automation/github/runs?suite=                   recent finished runs of the suite's workflow (Import from GitHub)
-//   POST /api/automation/github/import {suite, runId?, book, tab, cycle}   bring one in (the latest finished one without runId)
+//   POST /api/automation/github/import {suite, runId?, book, tab, cycle, casePatterns?}   bring one in (the latest finished one without runId);
+//        casePatterns: for this import only, in place of the suite's
 //   POST /api/automation/github/run {suite, branch, inputs, book, tab, cycle}   start a run; a job follows it
 //   GET  /api/automation/jobs        the runs going (and those finished in the last day) this person may see
 //   GET  /api/automation/job?id=     one of them
@@ -37,7 +38,7 @@ import JSZip from 'jszip';
 import { maySeeSuite, mayStartRuns } from '../team.mjs';
 import { canAct } from './access.mjs';
 import { splitRepo } from '../github.mjs';
-import { parseResults, buildRun, passRate, cleanReportUrl } from './results.mjs';
+import { parseResults, buildRun, passRate, cleanReportUrl, cleanCasePatterns, compileCasePatterns, caseIdCount } from './results.mjs';
 import { cleanRepo, normalizeInputs, normalizeAutomationSettings, CHECK_EVERY, MAX_EXCLUDE_ENVIRONMENTS, MAX_ENVIRONMENT_NAME } from './store.mjs';
 
 const err = (code, message, extra) => Object.assign(new Error(message), { code }, extra || {});
@@ -374,7 +375,7 @@ export function createGithubRuns(ctx) {
     if (envInput && !w.inputs.some((x) => x.name === envInput)) throw err('BAD_INPUT', `“${w.name}” has no option called ${envInput}.`);
     if (!envInput) envInput = envFieldOf(w.inputs, ''); // none chosen: the workflow's environment field, when it has one
     const id = body.id ? String(body.id) : '';
-    const saved = store.saveSuite({ id, name: body.name, repo: full, casePattern: body.casePattern, masking: body.masking, books: ctx.checkBooks ? ctx.checkBooks(body.books, person, id) : undefined }, { by: person.name });
+    const saved = store.saveSuite({ id, name: body.name, repo: full, casePatterns: body.casePatterns, casePattern: body.casePattern, masking: body.masking, books: ctx.checkBooks ? ctx.checkBooks(body.books, person, id) : undefined }, { by: person.name });
     const suite = store.setGithub(saved.id, { workflowId: w.id, workflowPath: w.path, workflow: w.name, inputs: w.inputs, artifact: clip(body.artifact, 140) || 'test-results', envInput, defaultBranch: w.defaultBranch });
     // runs kept in a workbook the suite no longer belongs to go, with what they wrote there
     const dropped = ctx.dropRunsOutside ? await ctx.dropRunsOutside(suite) : { runs: 0, books: [] };
@@ -423,10 +424,12 @@ export function createGithubRuns(ctx) {
       used = a;
       if (files.length) break;
     }
+    // case-ID patterns given for this import (o.casePatterns) replace the suite's, for it only
+    const casePatterns = o.casePatterns && o.casePatterns.length ? o.casePatterns : suite.casePatterns;
     let parsed;
     try {
       if (!files.length) throw err('BAD_FORMAT', 'none');
-      parsed = await parseResults(files, { casePattern: suite.casePattern, masking: suite.masking });
+      parsed = await parseResults(files, { casePatterns, masking: suite.masking });
     } catch (e) {
       if (e.code === 'BAD_FORMAT') throw err('NO_RESULTS', `The artifact “${used ? used.name : suite.artifact}” holds no JUnit XML or CTRF JSON results file, so there are no results to bring in.`);
       throw e;
@@ -448,13 +451,13 @@ export function createGithubRuns(ctx) {
       suite, attach,
       // expiresAt: when GitHub deletes the results artifact (its retention-days), for the Full report's ?
       source: { kind: 'github', repo: full, workflow: suite.workflow || String(suite.workflowId), runId: String(ghRun.id), runUrl: ghRun.html_url, reportUrl, fileName: used ? used.name : '', expiresAt: used ? used.expires_at : '' },
-      branch: o.branch || ghRun.head_branch || '', sha: ghRun.head_sha || '', env, options, by: o.by,
+      branch: o.branch || ghRun.head_branch || '', sha: ghRun.head_sha || '', env, options, by: o.by, casePatterns,
     });
     const { meta, removed } = store.add(run, keep());
     store.noteFormat(suite.id, parsed.format);
     // the manual suite: Automation column, and the status of cases nobody marked (routes.mjs writeAutomated)
     const marks = ctx.writeAutomated ? await ctx.writeAutomated(run, o.by) : null;
-    return { meta, removed, marks, artifact: used ? used.name : '', summary: { format: parsed.format, formatLabel: parsed.formatLabel, tool: parsed.tool, totals: parsed.totals, files: parsed.files, ignored: parsed.ignored } };
+    return { meta, removed, marks, artifact: used ? used.name : '', summary: { format: parsed.format, formatLabel: parsed.formatLabel, tool: parsed.tool, totals: parsed.totals, files: parsed.files, ignored: parsed.ignored, casePatterns, cases: caseIdCount(parsed.tests) } };
   }
 
   /**
@@ -482,6 +485,8 @@ export function createGithubRuns(ctx) {
   /** Import from GitHub: a finished run of the suite's workflow (the latest without runId), attached where asked. */
   async function importOne(body, person) {
     const { suite, owner, repo } = runnable(body.suite, person);
+    const own = cleanCasePatterns(body.casePatterns);
+    compileCasePatterns(own); // a pattern that doesn't work is refused before GitHub is asked anything
     const full = `${owner}/${repo}`;
     let ghRun;
     try {
@@ -495,7 +500,7 @@ export function createGithubRuns(ctx) {
     if (!at.ok) throw err(at.code, at.error);
     const had = alreadyKept(suite.id, ghRun.id, at.attach);
     if (had) throw err('ALREADY', `Run #${ghRun.run_number} is already in Test Run, attached to ${at.attach.tab} › ${at.attach.cycle ? `Cycle ${at.attach.cycle}` : 'Status'}.`);
-    const r = await importRun(suite, owner, repo, ghRun, at.attach, { by: person.name });
+    const r = await importRun(suite, owner, repo, ghRun, at.attach, { by: person.name, casePatterns: own });
     return { run: withRate(r.meta), removed: r.removed, kept: store.group(r.meta).map(withRate), summary: r.summary, marks: r.marks, githubRun: { id: ghRun.id, number: ghRun.run_number, htmlUrl: ghRun.html_url } };
   }
 

@@ -84,29 +84,65 @@ export function maskText(text, extra) {
 }
 
 // ---------------------------------------------------------------------------
-// Case IDs: a suite's pattern (e.g. CMS/\d+) over each test's title and tags
+// Case IDs: a suite's patterns (e.g. CMS/\d+ and SEC/\d+) over each test's title and tags
 // ---------------------------------------------------------------------------
 
-/** The case-ID pattern as a RegExp, or null for none. Throws BAD_INPUT when it doesn't compile. */
+export const MAX_CASE_PATTERNS = 10;
+
+/** One case-ID pattern as a RegExp, or null for none. Throws BAD_INPUT, naming it, when it doesn't compile. */
 export function compileCasePattern(p) {
   const s = String(p == null ? '' : p).trim();
   if (!s) return null;
-  if (s.length > 120) throw err('BAD_INPUT', 'The case-ID pattern is too long (at most 120 characters).');
+  const name = `“${s.length > 40 ? `${s.slice(0, 39)}…` : s}”`;
+  if (s.length > 120) throw err('BAD_INPUT', `The case-ID pattern ${name} is too long (at most 120 characters).`);
   const m = /^\/(.+)\/([imsu]*)$/.exec(s);
   let re;
-  try { re = new RegExp(m ? m[1] : s, `${m ? m[2] : ''}g`); } catch (e) { throw err('BAD_INPUT', `The case-ID pattern doesn't work: ${e.message}.`); }
-  if (new RegExp(re.source, re.flags.replace('g', '')).test('')) throw err('BAD_INPUT', 'The case-ID pattern matches an empty text; make it match an ID, e.g. CMS/\\d+.');
+  try { re = new RegExp(m ? m[1] : s, `${m ? m[2] : ''}g`); } catch (e) {
+    const why = String(e.message).replace(/^Invalid regular expression: (\/.*\/[a-z]*: )?/, '');
+    throw err('BAD_INPUT', `The case-ID pattern ${name} doesn't work: ${why.charAt(0).toLowerCase()}${why.slice(1)}.`);
+  }
+  if (new RegExp(re.source, re.flags.replace('g', '')).test('')) throw err('BAD_INPUT', `The case-ID pattern ${name} matches an empty text; make it match an ID, e.g. CMS/\\d+.`);
   return re;
 }
 
-function caseIdsIn(re, text) {
-  if (!re) return [];
+/**
+ * Case-ID patterns as a clean list: trimmed, without blanks or repeats. A text (a suite saved
+ * before it could have several) is a list of one. Throws BAD_INPUT past MAX_CASE_PATTERNS.
+ */
+export function cleanCasePatterns(v) {
+  const list = [...new Set((Array.isArray(v) ? v : [v]).map((x) => String(x == null ? '' : x).trim()).filter(Boolean))];
+  if (list.length > MAX_CASE_PATTERNS) throw err('BAD_INPUT', `At most ${MAX_CASE_PATTERNS} case-ID patterns.`);
+  return list;
+}
+
+/** Case-ID patterns (a list, one text, or a RegExp) as RegExps. Throws BAD_INPUT for one that doesn't work. */
+export function compileCasePatterns(v) {
+  if (v instanceof RegExp) return [v];
+  return cleanCasePatterns(v).map(compileCasePattern);
+}
+
+/** How many tests name a case ID, and the first few IDs named (for the import page's check line). */
+export function caseIdCount(tests) {
+  const ids = [];
+  let named = 0;
+  for (const t of tests || []) {
+    if (!t.caseIds || !t.caseIds.length) continue;
+    named++;
+    for (const id of t.caseIds) if (!ids.includes(id)) ids.push(id);
+  }
+  return { tests: named, ids: ids.slice(0, 5), total: ids.length };
+}
+
+/** The case IDs a test's text names, under any of the patterns, each once. */
+function caseIdsIn(res, text) {
   const out = [];
-  re.lastIndex = 0;
-  for (const m of String(text).matchAll(re)) {
-    const v = clip(m[0], 60);
-    if (v && !out.includes(v)) out.push(v);
-    if (out.length >= LIMITS.caseIds) break;
+  for (const re of res || []) {
+    re.lastIndex = 0;
+    for (const m of String(text).matchAll(re)) {
+      const v = clip(m[0], 60);
+      if (v && !out.includes(v)) out.push(v);
+      if (out.length >= LIMITS.caseIds) return out;
+    }
   }
   return out;
 }
@@ -248,7 +284,7 @@ function makeTest(raw, ctx) {
     file,
     suite,
     tags,
-    caseIds: caseIdsIn(ctx.casePattern, `${title} ${tags.join(' ')}`),
+    caseIds: caseIdsIn(ctx.casePatterns, `${title} ${tags.join(' ')}`),
     status,
     durationMs: Math.max(0, Math.round(Number(raw.durationMs) || 0)),
     retries: Math.max(0, Math.min(99, Math.round(Number(raw.retries) || 0))),
@@ -471,13 +507,13 @@ export function filesFromMultipart(body, contentType) {
 
 /**
  * Parse an upload into the tests of one run.
- * input: [{ name, buf }] (files, zips among them). opts: { casePattern, masking }.
+ * input: [{ name, buf }] (files, zips among them). opts: { casePatterns (a list; casePattern, one, still works), masking }.
  * Returns { format, formatLabel, tool, files: [{ name, format, tests }], ignored: [name], tests, totals,
  *           startedAt, durationMs, branch, sha, env }.
  */
 export async function parseResults(input, opts = {}) {
   const ctxBase = {
-    casePattern: opts.casePattern instanceof RegExp ? opts.casePattern : compileCasePattern(opts.casePattern),
+    casePatterns: compileCasePatterns(opts.casePatterns != null ? opts.casePatterns : opts.casePattern),
     mask: masker(opts.masking),
   };
   const files = await expandFiles(input);
@@ -617,6 +653,8 @@ export function buildRun(parsed, o = {}) {
     importedAt: now.toISOString(),
     durationMs: Math.max(0, Math.round(parsed.durationMs || 0)),
     attach,
+    // the case-ID patterns its tests were read with: the suite's, or those given for this import
+    casePatterns: (Array.isArray(o.casePatterns) ? o.casePatterns : []).map((x) => clip(x, 120)).filter(Boolean).slice(0, MAX_CASE_PATTERNS),
     totals: totalsOf(parsed.tests),
     tests: parsed.tests,
   };

@@ -346,3 +346,39 @@ test('a suite linked before suites had workbooks belongs to the workbooks its ru
     } finally { again.close(); }
   } finally { s.close(); }
 });
+
+test('case-ID patterns: a suite has several; an import can give its own, for it only', async () => {
+  const s = await start();
+  try {
+    const xml = Buffer.from(`<?xml version="1.0"?><testsuites><testsuite name="s" tests="4">
+      <testcase name="files a complaint @CMS/001" classname="a.spec.ts" time="1"/>
+      <testcase name="SEC/001 login is rate limited" classname="b.spec.ts" time="1"/>
+      <testcase name="SEC-009 session expires" classname="b.spec.ts" time="1"/>
+      <testcase name="smoke" classname="c.spec.ts" time="1"/></testsuite></testsuites>`);
+    const linked = await s.req('POST', '/api/automation/suites', { body: { name: 'CMS 3.0', casePatterns: ['CMS/\\d+', 'SEC/\\d+', 'CMS/\\d+', ' '] } });
+    assert.equal(linked.ok, true, linked.error);
+    assert.deepEqual(linked.suite.casePatterns, ['CMS/\\d+', 'SEC/\\d+'], 'blanks and repeats dropped');
+    const id = linked.suite.id;
+    const bad = await s.req('POST', '/api/automation/suites', { body: { id, name: 'CMS 3.0', casePatterns: ['CMS/\\d+', '\\d*'] } });
+    assert.deepEqual([bad.code, /“\\d\*”/.test(bad.error)], ['BAD_INPUT', true], 'the pattern that won\'t do is named');
+    assert.equal((await s.req('POST', '/api/automation/suites', { body: { id, name: 'CMS 3.0', casePatterns: Array.from({ length: 11 }, (_, i) => `T${i}/\\d+`) } })).code, 'BAD_INPUT');
+
+    // the check line on Import results: how many tests name a case ID, with the suite's patterns or this import's
+    const pre = await s.req('POST', `/api/automation/preview?suite=${id}&name=r.xml`, { raw: xml });
+    assert.deepEqual([pre.casePatterns, pre.cases], [['CMS/\\d+', 'SEC/\\d+'], { tests: 2, ids: ['CMS/001', 'SEC/001'], total: 2 }]);
+    const own = await s.req('POST', `/api/automation/preview?suite=${id}&name=r.xml&pattern=${encodeURIComponent('SEC-\\d+')}&pattern=${encodeURIComponent('CMS/\\d+')}`, { raw: xml });
+    assert.deepEqual([own.casePatterns, own.cases.ids], [['SEC-\\d+', 'CMS/\\d+'], ['CMS/001', 'SEC-009']]);
+    assert.equal((await s.req('POST', `/api/automation/preview?suite=${id}&name=r.xml&pattern=(`, { raw: xml })).code, 'BAD_INPUT');
+
+    // imported with its own: only those read its IDs, and the run keeps them; the suite keeps its own
+    const im = await s.importFile(id, 'r.xml', xml, undefined, { pattern: 'SEC-\\d+' });
+    assert.equal(im.ok, true, im.error);
+    const run = (await s.req('GET', `/api/automation/run?id=${im.run.id}`)).run;
+    assert.deepEqual(run.casePatterns, ['SEC-\\d+']);
+    assert.deepEqual(run.tests.map((t) => t.caseIds), [[], [], ['SEC-009'], []]);
+    const plain = await s.importFile(id, 'r.xml', xml);
+    const run2 = (await s.req('GET', `/api/automation/run?id=${plain.run.id}`)).run;
+    assert.deepEqual([run2.casePatterns, run2.tests.map((t) => t.caseIds)], [['CMS/\\d+', 'SEC/\\d+'], [['CMS/001'], ['SEC/001'], [], []]]);
+    assert.deepEqual((await s.req('GET', '/api/automation')).suites[0].casePatterns, ['CMS/\\d+', 'SEC/\\d+'], 'the suite keeps its own');
+  } finally { s.close(); }
+});

@@ -135,6 +135,17 @@ test('link a suite: the repository checked, its workflows with their inputs, the
     assert.equal((await s.req('POST', '/api/automation/github/import', { suite: suite.id, ...ATTACH })).code, 'ALREADY');
     const recent = await s.req('GET', `/api/automation/github/runs?suite=${suite.id}`);
     assert.deepEqual(recent.runs.map((r) => [r.number, r.kept, r.event]), [[211, true, 'schedule']]);
+    assert.deepEqual([suite.casePatterns, im.summary.casePatterns, im.summary.cases.tests], [['CMS/\\d+'], ['CMS/\\d+'], 3], 'linked with casePattern (one): a list of one');
+
+    // case-ID patterns for this import only: checked before GitHub is asked, used in place of the suite's, kept with the run
+    assert.equal((await s.req('POST', '/api/automation/github/import', { suite: suite.id, ...ATTACH, casePatterns: ['('] })).code, 'BAD_INPUT');
+    s.fake.addRun(REPO, { workflowId: WF, event: 'schedule', conclusion: 'success', number: 212, artifacts: [{ name: 'test-results', bytes: await results('2026-11-24T08:00:00Z') }] });
+    const own = await s.req('POST', '/api/automation/github/import', { suite: suite.id, ...ATTACH, casePatterns: ['CMS/04'] });
+    assert.equal(own.ok, true, own.error);
+    assert.deepEqual([own.githubRun.number, own.summary.casePatterns, own.summary.cases], [212, ['CMS/04'], { tests: 1, ids: ['CMS/04'], total: 1 }]);
+    const ownRun = (await s.req('GET', `/api/automation/run?id=${own.run.id}`)).run;
+    assert.deepEqual([ownRun.casePatterns, ownRun.tests.filter((t) => t.caseIds.length).map((t) => t.caseIds)], [['CMS/04'], [['CMS/04']]]);
+    assert.deepEqual((await s.req('GET', '/api/automation')).suites[0].casePatterns, ['CMS/\\d+'], 'the suite keeps its own');
   } finally { s.close(); }
 });
 

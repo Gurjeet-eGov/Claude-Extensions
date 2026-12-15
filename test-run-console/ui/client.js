@@ -2542,17 +2542,39 @@
     var mine = { files: files, label: files.length === 1 ? files[0].name : files.length + ' files', size: size, busy: true, preview: null, error: '' };
     S.auto.file = mine;
     render();
-    auUpload('/api/automation/preview?suite=' + enc(S.auto.suite), files).then(function (r) {
-      if (S.auto.file !== mine) return;
+    auPreview(mine);
+  }
+  /**
+   * Read the chosen file on the server without keeping it: format, counts, and the case IDs its tests
+   * name with this import's patterns (else the suite's). Again when those patterns change.
+   */
+  function auPreview(mine) {
+    var ask = (mine.asked || 0) + 1;
+    mine.asked = ask;
+    auUpload('/api/automation/preview?suite=' + enc(S.auto.suite) + auPatsQuery('im'), mine.files).then(function (r) {
+      if (S.auto.file !== mine || mine.asked !== ask) return; // another file, or newer patterns, since
       mine.busy = false;
-      if (!r.ok) mine.error = r.error;
+      if (!r.ok) { mine.error = r.error; mine.preview = null; }
       else {
+        mine.error = '';
+        if (!mine.preview) {
+          if (!String(val('au:branch', '')).trim() && r.branch) S.form['au:branch'] = r.branch;
+          if (!String(val('au:env', '')).trim() && r.env) S.form['au:env'] = r.env;
+        }
         mine.preview = r;
-        if (!String(val('au:branch', '')).trim() && r.branch) S.form['au:branch'] = r.branch;
-        if (!String(val('au:env', '')).trim() && r.env) S.form['au:env'] = r.env;
       }
       render();
     });
+  }
+  /** Under the chosen file: how many of its tests name a case ID, the first few, and with which patterns. */
+  function auCasesLine(p) {
+    var c = p.cases, pats = p.casePatterns || [];
+    if (!c) return '';
+    var mono = function (list) { return list.map(function (x) { return '<span class="mono">' + esc(x) + '</span>'; }).join(', '); };
+    if (!pats.length) return '<div class="small muted">No case-ID patterns, so no test links to a manual case.</div>';
+    if (!c.tests) return '<div class="small muted">No test names a case ID with ' + mono(pats) + '.</div>';
+    return '<div class="small"><b>' + c.tests + '</b> of ' + p.totals.total + ' tests name a case ID: <span class="mono">' + esc(c.ids.slice(0, 3).join(', ')) + '</span>' +
+      (c.total > 3 ? ' and ' + (c.total - 3) + ' more' : '') + ' <span class="muted">(with ' + mono(pats) + ')</span></div>';
   }
 
   function viewAutomation() {
@@ -2609,7 +2631,7 @@
     if (s.repo) meta.push('<a href="https://github.com/' + esc(s.repo) + '" target="_blank" rel="noopener">' + esc(s.repo) + ' ↗</a>');
     if (s.workflow) meta.push('workflow ' + esc(s.workflow));
     meta.push(s.format ? 'results: ' + esc(d.formats[s.format] || s.format) + (s.artifact ? ' in artifact <span class="mono">' + esc(s.artifact) + '</span>' : '') : 'no results imported yet');
-    if (s.casePattern) meta.push('case IDs <span class="mono">' + esc(s.casePattern) + '</span>');
+    if (s.casePatterns && s.casePatterns.length) meta.push('case IDs ' + s.casePatterns.map(function (p) { return '<span class="mono">' + esc(p) + '</span>'; }).join(', '));
     // ▶ Run (GitHub Actions) is the primary button once the suite is linked to its workflow; until then ⤒ Import Results is
     if (actions == null) {
       actions = !d.canAct ? '' : '<button data-action="au-edit">✎ Edit</button>' + (s.workflowId
@@ -2835,17 +2857,17 @@
     }
     if (fromGh) {
       var ready2 = auAttachChosen('im') && val('au:gh:run', '') && !A.busy;
-      h += auGhRunPicker(s) + auAttachPickers('im') + auFullWarning('im', s.id, '') +
+      h += auGhRunPicker(s) + '<div class="form-grid">' + auPatternsField('im', s) + '</div>' + auAttachPickers('im') + auFullWarning('im', s.id, '') +
         '<div class="row" style="justify-content:flex-end"><button class="ghost" data-action="au-back">Cancel</button><button class="primary" data-action="au-gh-import"' + (ready2 ? '' : ' disabled') + '>' + (A.busy ? 'Importing' : 'Import Results') + '</button></div></section>';
       return '<div class="stack">' + h + '</div>';
     }
     if (f) {
       var p = f.preview;
-      h += '<div class="item row"><span class="file-chosen grow">' + (p ? '<span class="sym-pass" aria-hidden="true">✓</span>' : f.error ? '<span class="sym-fail" aria-hidden="true">✗</span>' : '') +
+      h += '<div class="item stack-s"><div class="row"><span class="file-chosen grow">' + (p ? '<span class="sym-pass" aria-hidden="true">✓</span>' : f.error ? '<span class="sym-fail" aria-hidden="true">✗</span>' : '') +
         '<span class="mono">' + esc(f.label) + '</span><span class="faint">' + fmtBytes(f.size) + '</span></span>' +
         (p ? '<span class="small">' + esc(p.formatLabel) + ' · <b>' + p.totals.total + '</b> tests · <span class="sym-pass">' + TR.SYM.pass + '</span> ' + p.totals.passed + ' <span class="sym-fail">' + TR.SYM.fail + '</span> ' + p.totals.failed + ' <span class="sym-other">' + TR.SYM.other + '</span> ' + p.totals.skipped + (p.tool ? ' · from ' + esc(p.tool) : '') + '</span>'
           : f.busy ? '<span class="small muted">Reading</span>' : '') +
-        '<button class="link-btn danger" data-action="au-file-clear" aria-label="Remove ' + esc(f.label) + '">✕</button></div>';
+        '<button class="link-btn danger" data-action="au-file-clear" aria-label="Remove ' + esc(f.label) + '">✕</button></div>' + (p ? auCasesLine(p) : '') + '</div>';
       if (f.error) h += '<div class="bad-text small">' + esc(f.error) + '</div>';
       if (p && p.ignored && p.ignored.length) h += '<div class="note warn">Not results files, so left out: ' + esc(p.ignored.join(', ')) + '.</div>';
     } else {
@@ -2853,7 +2875,8 @@
     }
     h += '<div class="form-grid">' +
       auField('auBranch', 'Branch <span class="faint">(optional)</span>', '<input id="auBranch" data-bind="au:branch" value="' + esc(val('au:branch', '')) + '">', 'Read from the file when it says') +
-      auField('auEnv', 'Environment <span class="faint">(optional)</span>', '<input id="auEnv" data-bind="au:env" value="' + esc(val('au:env', '')) + '">') + '</div>';
+      auField('auEnv', 'Environment <span class="faint">(optional)</span>', '<input id="auEnv" data-bind="au:env" value="' + esc(val('au:env', '')) + '">') +
+      auPatternsField('im', s) + '</div>';
     h += auAttachPickers('im') + auFullWarning('im', s.id, '');
     var ready = f && f.preview && auAttachChosen('im') && !A.busy;
     h += '<div class="row" style="justify-content:flex-end"><button class="ghost" data-action="au-back">Cancel</button><button class="primary" data-action="au-import-save"' + (ready ? '' : ' disabled') + '>' + (A.busy ? 'Importing' : 'Import Results') + '</button></div></section>';
@@ -2908,7 +2931,7 @@
     h += '</div>' + (reading ? '<div class="spin-overlay" role="status"><span class="spinner" aria-hidden="true"></span><span class="sr">Reading the repository on GitHub</span></div>' : '') + '</div></div>';
     // 3 · Extras
     h += '<div class="subsection"><div class="step-title"><span class="step-n">3</span>Extras <span class="faint small" style="font-weight:400">(optional)</span></div><div class="form-grid">' +
-      auField('auPattern', 'Case-ID pattern', '<input id="auPattern" class="mono" data-bind="au:l:pattern" placeholder="e.g. CMS/\\d+" value="' + esc(v('pattern', s ? s.casePattern : '')) + '">', '', 'Finds manual case IDs in test titles or tags. Write the IDs in your tests exactly as in the workbook, e.g. SEC/001. An import fills in the Status of cases nobody has marked yet, and the cycle\'s Automation column.') + '</div></div>';
+      auPatternsField('l', s) + '</div></div>';
     // a workbook taken out of the suite that holds its runs: said before Save, which deletes them
     h += auDropWarnings(s);
     // the bottom row: De-link on the left; Cancel and Save on the right
@@ -3017,7 +3040,7 @@
       id: s ? s.id : '',
       name: String(val('au:l:name', s ? s.name : '')).trim(),
       repo: auRepoTyped(),
-      casePattern: String(val('au:l:pattern', s ? s.casePattern : '')).trim(),
+      casePatterns: auPats('l'),
       masking: String(val('au:l:mask', s ? s.masking.join('\n') : '')),
       books: auLinkBooks(),
       workflowId: wf ? wf.id : 0,
@@ -3284,6 +3307,87 @@
         return '<span class="filter-tag mono">' + esc(n) + '<button type="button" data-action="au-exclude-remove" data-value="' + esc(n) + '" aria-label="Remove ' + esc(n) + '" title="Remove ' + esc(n) + '">✕</button></span>';
       }).join('') + '</div>' : '') + '</span>';
   }
+  // ---------------------------------------------------------------------------
+  // Case-ID patterns: a suite's (Link a suite › Extras), and an import's own (Import results), as tags
+  // ---------------------------------------------------------------------------
+
+  var MAX_CASE_PATTERNS = 10; // as lib/automation/results.mjs
+  /** The patterns in a form: 'l' the suite being linked or changed, 'im' this import's own. */
+  function auPats(key) { var v = S.form['au:' + key + ':pats']; return Array.isArray(v) ? v : []; }
+  /** This import's own patterns as the query of a file import or preview ('' for none: the suite's apply). */
+  function auPatsQuery(key) { return auPats(key).map(function (p) { return '&pattern=' + enc(p); }).join(''); }
+  /** An example ID as a pattern: SEC/001 → SEC/\d+ (its letters, separator if any, then any number); null for anything else. */
+  function patternFromExample(t) {
+    var m = /^([A-Za-z][A-Za-z0-9]*?)([\/\-_.]?)(\d+)$/.exec(t);
+    return m ? { pattern: m[1] + (m[2] === '.' ? '\\.' : m[2]) + '\\d+', keep: m[1] + m[2] } : null;
+  }
+  /** Why a case-ID pattern won't do ('' when it will): the server's own checks (compileCasePattern), said before Save. */
+  function casePatternProblem(p, typed) {
+    var name = '“' + typed + '”';
+    if (p.length > 120) return name + ' is too long: at most 120 characters.';
+    var m = /^\/(.+)\/([imsu]*)$/.exec(p), re;
+    try { re = new RegExp(m ? m[1] : p, m ? m[2] : ''); } catch (e) {
+      var why = String(e.message).replace(/^Invalid regular expression: (\/.*\/[a-z]*: )?/, '');
+      return name + ' isn\'t a pattern Test Run can read: ' + why.charAt(0).toLowerCase() + why.slice(1) + '.';
+    }
+    if (re.test('')) return name + ' would match empty text, so it would link every test. Use + instead of *.';
+    return '';
+  }
+  /**
+   * Add what is typed in a pattern field as a tag: an example ID becomes a pattern, saying so; a pattern
+   * that won't do is said in red and not added. Returns false only then (nothing typed: true).
+   */
+  function auPatsAdd(key) {
+    var typed = String(val('au:' + key + ':pattern', '')).trim(), list = auPats(key);
+    if (!typed) return true;
+    var ex = patternFromExample(typed), p = ex ? ex.pattern : typed;
+    var problem = list.indexOf(p) >= 0 ? p + ' is already there.'
+      : list.length >= MAX_CASE_PATTERNS ? 'Up to ' + MAX_CASE_PATTERNS + ' patterns. Remove one first.'
+        : casePatternProblem(p, typed);
+    if (problem) {
+      S.form['au:' + key + ':patmsg'] = { bad: true, text: problem };
+      render();
+      var f = $(key === 'l' ? 'auPattern' : 'auImPattern'); if (f) f.focus();
+      return false;
+    }
+    S.form['au:' + key + ':pats'] = list.concat([p]);
+    S.form['au:' + key + ':pattern'] = '';
+    if (ex) S.form['au:' + key + ':patmsg'] = { text: typed + ' became ' + p + ': ' + ex.keep + ' and any number.' };
+    else delete S.form['au:' + key + ':patmsg'];
+    auPatsChanged(key);
+    return true;
+  }
+  /** After a tag is added or removed: redraw, and on Import results count the chosen file's case IDs again. */
+  function auPatsChanged(key) {
+    var f = S.auto.file;
+    if (key === 'im' && f && f.files && (f.preview || f.error)) auPreview(f);
+    render();
+  }
+  /**
+   * The tag field: type an example ID or a pattern, Enter adds it as a tag below; ✕ removes one.
+   * key 'l': the suite's own, in Extras. 'im': this import's own, on Import results, in place of the suite's.
+   */
+  function auPatternsField(key, s) {
+    var link = key === 'l', id = link ? 'auPattern' : 'auImPattern', list = auPats(key), m = S.form['au:' + key + ':patmsg'];
+    var full = list.length >= MAX_CASE_PATTERNS;
+    var control = '<span class="stack-s">' +
+      '<input id="' + id + '" class="mono" data-bind="au:' + key + ':pattern" data-patterns="' + key + '" autocomplete="off" maxlength="120" placeholder="e.g. CMS/\\d+" value="' + esc(val('au:' + key + ':pattern', '')) + '"' +
+        (full ? ' disabled title="Up to ' + MAX_CASE_PATTERNS + ' patterns"' : '') + '>' +
+      (m && m.text ? '<span class="check-line ' + (m.bad ? 'bad' : 'ok') + '" role="' + (m.bad ? 'alert' : 'status') + '">' + (m.bad ? '' : '✓ ') + esc(m.text) + '</span>' : '') +
+      (list.length ? '<span class="filter-tags">' + list.map(function (p, i) {
+        return '<span class="filter-tag mono">' + esc(p) + '<button type="button" data-action="au-pat-remove" data-key="' + key + '" data-i="' + i + '" aria-label="Remove ' + esc(p) + '" title="Remove ' + esc(p) + '">✕</button></span>';
+      }).join('') + '</span>' : '') + '</span>';
+    if (link) {
+      return auField(id, 'Case-ID patterns', control, 'Type an example ID, like SEC/001, or a pattern, then press Enter. Up to ' + MAX_CASE_PATTERNS + '.',
+        'Finds manual case IDs in test titles or tags. A test can name cases of any of these patterns. IDs must be written as in the workbook (SEC-001 doesn\'t match SEC/001). An import fills in the Status of cases nobody has marked yet, and the cycle\'s Automation column.');
+    }
+    var own = (s && s.casePatterns) || [];
+    return auField(id, 'Case-ID patterns <span class="faint">(optional)</span>', control, '',
+      (own.length ? 'Left empty, the suite\'s patterns are used (' + own.join(', ') + '). ' : 'Left empty, no test links to a manual case: the suite has no case-ID patterns. ') +
+      'Patterns added here, an example ID or a pattern followed by Enter, ' + (own.length ? 'replace them for this import only; the suite keeps its own.' : 'are used for this import only.') +
+      (s && s.workflowId ? ' ▶ Run always uses the suite\'s.' : ''));
+  }
+
   /**
    * Save the environments to exclude, and say so (or why not). The list changes on the page at once
    * and the field empties for the next name; saves go one after another, so quick changes all count.
@@ -4939,6 +5043,7 @@
     'au-link': function () {
       S.auto.linkOpen = true; S.auto.editing = false; clearForm('au:l:');
       S.form['au:l:books'] = book() ? [book()] : [];
+      S.form['au:l:pats'] = [];
       S.auto.gh = auGhFresh(); S.ddOpen = null;
       render(); auLinkFocus();
     },
@@ -4949,6 +5054,7 @@
       S.auto.linkOpen = true; S.auto.editing = true; clearForm('au:l:');
       var s0 = auSuite();
       S.form['au:l:books'] = s0 && s0.books ? s0.books.slice() : S.app.books.map(function (b) { return b.name; }); // linked before workbooks: all of them
+      S.form['au:l:pats'] = s0 && s0.casePatterns ? s0.casePatterns.slice() : [];
       S.auto.gh = auGhFresh(); S.ddOpen = null;
       render(); auLinkFocus();
       var s = auSuite();
@@ -5002,6 +5108,13 @@
       if (list.some(function (x) { return x.toLowerCase() === name.toLowerCase(); })) { toast('“' + name + '” is already left out.', 'bad'); return; }
       auExcludeSave(list.concat([name]));
     },
+    'au-pat-remove': function (el) {
+      var key = el.getAttribute('data-key'), i = Number(el.getAttribute('data-i'));
+      S.form['au:' + key + ':pats'] = auPats(key).filter(function (x, j) { return j !== i; });
+      delete S.form['au:' + key + ':patmsg'];
+      auPatsChanged(key);
+      var f = $(key === 'l' ? 'auPattern' : 'auImPattern'); if (f) f.focus();
+    },
     'au-exclude-remove': function (el) {
       var name = el.getAttribute('data-value');
       auExcludeSave(((S.auto.data && S.auto.data.excludeEnvironments) || []).filter(function (x) { return x !== name; }));
@@ -5039,12 +5152,13 @@
     },
     'au-im-src': function (el) { S.form['au:im:src'] = el.getAttribute('data-src'); S.auto.ghRunsFor = ''; render(); },
     'au-gh-import': function () {
+      if (!auPatsAdd('im')) return; // a pattern typed and not added yet: added first
       var A = S.auto, a = auAttachChosen('im'), runId = val('au:gh:run', '');
       if (!runId) { toast('Choose the GitHub run to bring in.', 'bad'); return; }
       if (!a) { toast('Choose the test suite and test cycle the results belong to.', 'bad'); return; }
       A.busy = true;
       render();
-      TR.http('POST', '/api/automation/github/import', { suite: A.suite, runId: Number(runId), book: a.book, tab: a.tab, cycle: a.cycle }).then(function (r) {
+      TR.http('POST', '/api/automation/github/import', { suite: A.suite, runId: Number(runId), book: a.book, tab: a.tab, cycle: a.cycle, casePatterns: auPats('im') }).then(function (r) {
         A.busy = false;
         if (!r.ok) { toast(r.error, 'bad'); render(); return; }
         A.screen = 'runs'; A.ghRunsFor = '';
@@ -5133,11 +5247,12 @@
     },
     'au-file-clear': function () { S.auto.file = null; render(); },
     'au-import-save': function () {
+      if (!auPatsAdd('im')) return; // a pattern typed and not added yet: added first
       var A = S.auto, f = A.file, a = auAttachChosen('im');
       if (!f || !f.preview) { toast('Choose a results file first.', 'bad'); return; }
       if (!a) { toast('Choose the test suite and test cycle the results belong to.', 'bad'); return; }
       var q = '?suite=' + enc(A.suite) + '&book=' + enc(a.book) + '&tab=' + enc(a.tab) + '&cycle=' + enc(a.cycle) +
-        '&branch=' + enc(String(val('au:branch', '')).trim()) + '&env=' + enc(String(val('au:env', '')).trim());
+        '&branch=' + enc(String(val('au:branch', '')).trim()) + '&env=' + enc(String(val('au:env', '')).trim()) + auPatsQuery('im');
       A.busy = true;
       render();
       auUpload('/api/automation/import' + q, f.files).then(function (r) {
@@ -5152,6 +5267,7 @@
     },
     'au-link-save': function () {
       var A = S.auto;
+      if (!auPatsAdd('l')) return; // a pattern typed and not added yet: added first, or Save waits while it's wrong
       var body = auLinkBody();
       if (!body.name) { toast('Give the suite a name, as people should see it in Test Run.', 'bad'); var n = $('auName'); if (n) n.focus(); return; }
       if (!body.books.length) { toast('Choose the workbooks this suite belongs to: its results show only there.', 'bad'); return; }
@@ -5459,6 +5575,7 @@
       if (e.key === 'Enter' && t.hasAttribute('data-tags')) { e.preventDefault(); addTag(t); }
       if (e.key === 'Enter' && t.id === 'fText') { e.preventDefault(); ACTIONS['add-finding'](); }
       if (e.key === 'Enter' && t.id === 'auExclude') { e.preventDefault(); ACTIONS['au-exclude-add'](); }
+      if (e.key === 'Enter' && t.hasAttribute('data-patterns')) { e.preventDefault(); auPatsAdd(t.getAttribute('data-patterns')); }
       if (e.key === 'Enter' && !e.shiftKey && (t.id === 'retireReason' || t.id === 'dupReason')) { e.preventDefault(); t.blur(); retireCase(t.id === 'dupReason' ? 'duplicate' : 'deprecated'); }
       return;
     }

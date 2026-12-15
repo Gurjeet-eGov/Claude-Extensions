@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 import JSZip from 'jszip';
 import {
-  parseResults, detectFormat, maskText, compileMasking, compileCasePattern, signature, groupCauses, buildRun, cleanAttach,
+  parseResults, detectFormat, maskText, compileMasking, compileCasePattern, compileCasePatterns, cleanCasePatterns, caseIdCount, signature, groupCauses, buildRun, cleanAttach,
   previousRun, compareRuns, historyOf, lineOf, byFile, passRate, metaOf, filesFromMultipart, splitFailure, RUN_ID,
 } from '../lib/automation/results.mjs';
 
@@ -202,6 +202,27 @@ test('case-ID patterns: checked when saved', () => {
   assert.ok(compileCasePattern('/cms-\\d+/i').test('CMS-12'));
   assert.throws(() => compileCasePattern('CMS/(\\d+'), (e) => e.code === 'BAD_INPUT');
   assert.throws(() => compileCasePattern('\\d*'), (e) => e.code === 'BAD_INPUT' && /empty/.test(e.message));
+});
+
+test('case-ID patterns: several per suite, each checked and named when it doesn\'t work; IDs of any of them', async () => {
+  assert.deepEqual(cleanCasePatterns(['CMS/\\d+', ' SEC/\\d+ ', '', 'CMS/\\d+', null]), ['CMS/\\d+', 'SEC/\\d+'], 'trimmed, no blanks or repeats');
+  assert.deepEqual(cleanCasePatterns('CMS/\\d+'), ['CMS/\\d+'], 'one text (a suite saved before lists) is a list of one');
+  assert.deepEqual(cleanCasePatterns(undefined), []);
+  assert.throws(() => cleanCasePatterns(Array.from({ length: 11 }, (_, i) => `T${i}/\\d+`)), (e) => e.code === 'BAD_INPUT' && /At most 10/.test(e.message));
+  assert.equal(compileCasePatterns(['CMS/\\d+', '/sec-\\d+/i']).length, 2);
+  assert.throws(() => compileCasePatterns(['CMS/\\d+', '[abc']), (e) => e.code === 'BAD_INPUT' && e.message === 'The case-ID pattern “[abc” doesn\'t work: unterminated character class.');
+  assert.throws(() => compileCasePatterns(['\\d*']), (e) => e.code === 'BAD_INPUT' && /“\\d\*” matches an empty text/.test(e.message));
+  const xml = `<testsuites><testsuite name="s" tests="4">
+    <testcase name="files a complaint @CMS/001" classname="a.spec.ts" time="1"/>
+    <testcase name="SEC/001 login is rate limited @CMS/002" classname="b.spec.ts" time="1"/>
+    <testcase name="SEC-009 session expires" classname="b.spec.ts" time="1"/>
+    <testcase name="smoke" classname="c.spec.ts" time="1"/></testsuite></testsuites>`;
+  const r = await parseResults([{ name: 'r.xml', buf: Buffer.from(xml) }], { casePatterns: ['CMS/\\d+', 'SEC/\\d+'] });
+  assert.deepEqual(r.tests.map((t) => t.caseIds), [['CMS/001'], ['CMS/002', 'SEC/001'], [], []]);
+  assert.deepEqual(caseIdCount(r.tests), { tests: 2, ids: ['CMS/001', 'CMS/002', 'SEC/001'], total: 3 });
+  const one = await parseResults([{ name: 'r.xml', buf: Buffer.from(xml) }], { casePattern: 'SEC-\\d+' });
+  assert.deepEqual(one.tests.map((t) => t.caseIds), [[], [], ['SEC-009'], []], 'casePattern, one, still works');
+  assert.deepEqual(buildRun(r, { suite: { id: 'cms', name: 'CMS' }, attach: ATTACH, casePatterns: ['CMS/\\d+', 'SEC/\\d+'] }).casePatterns, ['CMS/\\d+', 'SEC/\\d+'], 'a run keeps the patterns it was read with');
 });
 
 test('failure signatures take out numbers, IDs and quoted values, so the same break groups together', () => {

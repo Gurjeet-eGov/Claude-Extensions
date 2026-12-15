@@ -152,9 +152,11 @@ gotestsum --junitfile results/junit.xml ./...
 
 **Anything else**: if it writes JUnit XML (most CI tools do) or CTRF JSON, it works. To check a file before linking, use **⤒ Import Results** on any suite: it reads the file and shows the counts before keeping anything.
 
-**Case IDs.** To link automated tests to manual cases, put the manual case's ID in the test's title or tags, like `@CMS/02`, and give the suite a case-ID pattern (`CMS/\d+`) when linking.
+**Case IDs.** To link automated tests to manual cases, put the manual case's ID in the test's title or tags, like `@CMS/02`, and give the suite its case-ID patterns when linking (Extras).
 
-- **How they match:** the pattern finds the IDs in each test's title and tags. A found ID matches a workbook ID when both are the same after trimming spaces, ignoring upper and lower case. Nothing else is evened out, so write the ID in the test exactly as the workbook has it: `SEC-001` doesn't match `SEC/001`.
+- **Several patterns:** a suite can have up to 10, one for each style of ID its tests use, e.g. `CMS/\d+` and `SEC/\d+`. Type an example ID, like `SEC/001`, and press Enter: it becomes `SEC/\d+` (its letters and separator, then any number). A pattern can also be typed as it is, like `CMS/\d+` or `/sec-\d+/i`. One that doesn't work, or that would match an empty text, is refused.
+- **On one import only:** **⤒ Import Results** has an optional **Case-ID patterns** field. Patterns added there replace the suite's for that import only; the suite keeps its own, and **▶ Run** always uses the suite's. With a file chosen, the page says how many of its tests name a case ID, with the patterns in use.
+- **How they match:** the patterns find the IDs in each test's title and tags. A found ID matches a workbook ID when both are the same after trimming spaces, ignoring upper and lower case. Nothing else is evened out, so write the ID in the test exactly as the workbook has it: `SEC-001` doesn't match `SEC/001`.
 - **Several tests on one case:** the worst result decides. Fail beats pass, and pass beats skip.
 - **Several runs kept for a cycle:** the newest run that names the case decides.
 
@@ -194,7 +196,7 @@ Once per repository, by the host: **Setup → Automation → Linked suites → +
 
 1. **Repository**: paste the link (`https://github.com/owner/repo`) and press **Check**. Test Run reads it with the host's GitHub access, and lists its workflows; those that can be started by hand (with `workflow_dispatch`) can be picked.
 2. **Workbook and results**: the name people see in Test Run; the **Workbooks**; the **Workflow**; the **Results artifact** (Test Run looks inside the latest run's artifacts and shows which hold a results file; you can also type a name that isn't there yet); and, optionally, the **Environment**: which input names the deployment (runs are grouped by it). An input of `type: environment` is picked by itself when none is chosen.
-3. **Extras** (optional): the case-ID pattern.
+3. **Extras** (optional): the case-ID patterns, as tags (see **Case IDs** above).
 
 Then **Save**. To see the counts straight away, bring in the latest run with **⤒ Import Results → GitHub Run** on the suite's page. A suite can also be saved without a workflow: its results then come in only with **⤒ Import Results**.
 

@@ -6,10 +6,11 @@
 //   GET  /api/automation/targets?book=    a workbook's test suites and their cycles (the attach pickers)
 //   GET  /api/automation/excel?id=        the run as an .xlsx, made now and never kept
 //   GET  /api/automation/cycle?book=&tab=&cycle=   the Summary's Automated view and Run's Auto badges (summary.mjs)
-//   POST /api/automation/preview?suite=   a results upload read without keeping it (format and counts)
-//   POST /api/automation/import?suite=&book=&tab=&cycle=&branch=&env=&name=   keep an upload as a run
+//   POST /api/automation/preview?suite=&pattern=…   a results upload read without keeping it (format and counts)
+//   POST /api/automation/import?suite=&book=&tab=&cycle=&branch=&env=&name=&pattern=…   keep an upload as a run
+//        (pattern, repeated: case-ID patterns for this import only, in place of the suite's)
 //   POST /api/automation/delete {id}      POST /api/automation/reattach {id, book, tab, cycle}
-//   POST /api/automation/suites {id?, name, repo, casePattern, masking, books}   (books: the workbooks it belongs to)
+//   POST /api/automation/suites {id?, name, repo, casePatterns, masking, books}   (books: the workbooks it belongs to)
 //   POST /api/automation/suites/remove {id}   (the host only; the suite's runs go with it)
 //   /api/automation/github/*, /api/automation/job(s), /api/automation/settings: GitHub Actions runs
 //   and Setup › Automation, in ./github-runs.mjs
@@ -19,7 +20,7 @@ import ExcelJS from 'exceljs';
 import { AutomationStore, normalizeAutomationSettings, suiteInBook } from './store.mjs';
 import { canSeeSuite, canAct } from './access.mjs';
 import { cycleRoute, automatedItems } from './summary.mjs';
-import { parseResults, buildRun, filesFromMultipart, previousRun, compareRuns, groupCauses, historyOf, lineOf, byFile, passRate, FORMAT_LABEL, RUN_ID } from './results.mjs';
+import { parseResults, buildRun, filesFromMultipart, previousRun, compareRuns, groupCauses, historyOf, lineOf, byFile, passRate, cleanCasePatterns, caseIdCount, FORMAT_LABEL, RUN_ID } from './results.mjs';
 import { createGithubRuns } from './github-runs.mjs';
 
 export const MAX_UPLOAD = 20 * 1024 * 1024;
@@ -259,22 +260,25 @@ export function createAutomation(ctx) {
     if (path === '/api/automation/suites') {
       const body = await jsonBody(req);
       if (body.id && !canSeeSuite(person, String(body.id))) return forbid('That suite is not shared with you.');
-      const suite = store.saveSuite({ id: body.id ? String(body.id) : '', name: body.name, repo: body.repo, casePattern: body.casePattern, masking: body.masking, books: checkBooks(body.books, person, body.id) }, { by: person.name });
+      const suite = store.saveSuite({ id: body.id ? String(body.id) : '', name: body.name, repo: body.repo, casePatterns: body.casePatterns, casePattern: body.casePattern, masking: body.masking, books: checkBooks(body.books, person, body.id) }, { by: person.name });
       return okJson({ suite, created: !body.id, dropped: await dropRunsOutside(suite) });
     }
     if (path === '/api/automation/preview' || path === '/api/automation/import') {
       const files = await uploadFiles(req, url); // read first, so an answer never cuts a big upload short
       const suite = store.suite(String(url.searchParams.get('suite') || ''));
       if (!suite || !canSeeSuite(person, suite.id)) return fail('NO_SUITE', 'That suite is not linked any more.');
-      const parsed = await parseResults(files, { casePattern: suite.casePattern, masking: suite.masking });
-      const summary = { format: parsed.format, formatLabel: parsed.formatLabel, tool: parsed.tool, files: parsed.files, ignored: parsed.ignored, totals: parsed.totals, startedAt: parsed.startedAt, durationMs: parsed.durationMs, branch: parsed.branch, sha: parsed.sha, env: parsed.env };
+      // case-ID patterns given for this import replace the suite's, for it only
+      const own = cleanCasePatterns(url.searchParams.getAll('pattern'));
+      const casePatterns = own.length ? own : suite.casePatterns;
+      const parsed = await parseResults(files, { casePatterns, masking: suite.masking });
+      const summary = { format: parsed.format, formatLabel: parsed.formatLabel, tool: parsed.tool, files: parsed.files, ignored: parsed.ignored, totals: parsed.totals, startedAt: parsed.startedAt, durationMs: parsed.durationMs, branch: parsed.branch, sha: parsed.sha, env: parsed.env, casePatterns, cases: caseIdCount(parsed.tests) };
       if (path === '/api/automation/preview') return okJson(summary);
       const q = Object.fromEntries(['book', 'tab', 'branch', 'env'].map((k) => [k, url.searchParams.get(k) || '']));
       q.cycle = url.searchParams.has('cycle') ? url.searchParams.get('cycle') : null;
       const at = await checkAttach(q, person, suite);
       if (!at.ok) return fail(at.code, at.error);
       const fileName = files.length === 1 ? files[0].name : `${files.length} files`;
-      const run = buildRun(parsed, { suite, attach: at.attach, source: { kind: 'upload', fileName }, branch: q.branch, env: q.env, by: person.name });
+      const run = buildRun(parsed, { suite, attach: at.attach, source: { kind: 'upload', fileName }, branch: q.branch, env: q.env, by: person.name, casePatterns });
       const { meta, removed } = store.add(run, keep());
       store.noteFormat(suite.id, parsed.format);
       const marks = await writeAutomated(run, person.name);

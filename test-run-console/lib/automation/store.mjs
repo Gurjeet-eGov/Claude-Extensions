@@ -1,5 +1,5 @@
 // Where automation results live on the laptop: sheets/.testrun/automation/
-//   suites.json          { suites: [{ id, name, repo, workflow, artifact, envInput, casePattern, masking[], format, linkedBy, linkedAt,
+//   suites.json          { suites: [{ id, name, repo, workflow, artifact, envInput, casePatterns[], masking[], format, linkedBy, linkedAt,
 //                                     workflowId, workflowPath, inputs[], defaultBranch }] }
 //                        (workflow is the GitHub workflow's name; workflowId, workflowPath and inputs, its Run
 //                         workflow form, come with the GitHub link: lib/automation/github-runs.mjs)
@@ -12,7 +12,7 @@ import { readFileSync, writeFileSync, renameSync, mkdirSync, existsSync, unlinkS
 import { join } from 'node:path';
 import { gzipSync, gunzipSync } from 'node:zlib';
 import { randomBytes } from 'node:crypto';
-import { metaOf, RUN_ID, compileMasking, compileCasePattern, cleanAttach } from './results.mjs';
+import { metaOf, RUN_ID, compileMasking, compileCasePattern, cleanCasePatterns, MAX_CASE_PATTERNS, cleanAttach } from './results.mjs';
 
 export const DEFAULT_KEEP = 2;
 export const SUITE_ID = /^[a-z0-9][a-z0-9-]{0,59}$/;
@@ -105,7 +105,8 @@ function normalizeSuite(s) {
     workflow: clip(s.workflow, 140),
     artifact: clip(s.artifact, 140),
     envInput: clip(s.envInput, 80),
-    casePattern: clip(s.casePattern, 120),
+    // a suite saved before it could have several patterns had one, casePattern
+    casePatterns: [...new Set((Array.isArray(s.casePatterns) ? s.casePatterns : [s.casePattern]).map((x) => clip(x, 120)).filter(Boolean))].slice(0, MAX_CASE_PATTERNS),
     masking: (Array.isArray(s.masking) ? s.masking : []).map((x) => clip(x, 200)).filter(Boolean).slice(0, 20),
     format: ['junit', 'ctrf', 'mixed'].includes(s.format) ? s.format : '',
     linkedBy: clip(s.linkedBy, 80),
@@ -164,7 +165,7 @@ export class AutomationStore {
   }
 
   /**
-   * Link a suite, or change one (input.id). input: { id?, name, repo, casePattern, masking: [] | text (one per line),
+   * Link a suite, or change one (input.id). input: { id?, name, repo, casePatterns: [] (casePattern, one text, still works), masking: [] | text (one per line),
    * books? (workbook file names, checked by the caller; left out: kept as they were) }.
    * Throws BAD_INPUT with a message to show. Returns the suite as saved.
    */
@@ -176,8 +177,8 @@ export class AutomationStore {
     if (!name) throw err('BAD_INPUT', 'Give the suite a name, as people should see it in Test Run.');
     if (list.some((s) => s !== was && s.name.toLowerCase() === name.toLowerCase())) throw err('BAD_INPUT', `A suite called “${name}” is already linked. Choose another name.`);
     const repo = cleanRepo(input.repo);
-    const casePattern = clip(input.casePattern, 120);
-    compileCasePattern(casePattern); // throws BAD_INPUT
+    const casePatterns = cleanCasePatterns(input.casePatterns != null ? input.casePatterns : input.casePattern); // throws BAD_INPUT
+    casePatterns.forEach(compileCasePattern); // throws BAD_INPUT
     const masking = (Array.isArray(input.masking) ? input.masking : String(input.masking || '').split(/\r?\n/)).map((x) => clip(x, 200)).filter(Boolean);
     const mk = compileMasking(masking);
     if (mk.errors.length) throw err('BAD_INPUT', mk.errors[0]);
@@ -187,7 +188,7 @@ export class AutomationStore {
     const suite = normalizeSuite({
       ...(was || { ...NO_GITHUB, format: '', linkedBy: by, linkedAt: now.toISOString() }),
       ...(was && was.repo !== repo ? NO_GITHUB : {}), // another repository: its workflow link no longer fits
-      id, name, repo, casePattern, masking,
+      id, name, repo, casePatterns, masking,
       ...(Array.isArray(input.books) ? { books: input.books } : {}),
     });
     this.writeSuites(was ? list.map((s) => (s === was ? suite : s)) : list.concat([suite]));
