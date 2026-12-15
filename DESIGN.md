@@ -146,6 +146,7 @@ The model is **Run › Test Type**; `dropdown()` in `client.js` draws every one.
 
 - **Multiple choice:** a list of checkboxes. The field reads **Select** while nothing is ticked and **4 Selected** once four are. The ticked options show under the field as tags, each with a ✕. In a filter, nothing ticked means all.
 - **Single choice:** the same field and list, minus the tags. The field reads the option chosen (**Select** before one is chosen).
+- **A value that may be left empty** (`clearable`: Feature and Sub feature in Edit, in a tab with both columns): the list starts with **None**, in `--muted` text, which empties it; the field then reads **None**.
 - **Options** are rows of 13px text, 6px 8px padding (about 30px high), tinted `--accent-weak` on hover; the chosen one is tinted with `--accent` text.
 - **Long lists** (more than 8 options) get a search box at the top, which stays put: only the options below it scroll, at most 240px high.
 - **Where a new value is allowed** (Feature, Sub feature, Test type, Area) the search box is always there, however short the list: typing a value that isn't in it offers **Use “…”**.
@@ -215,6 +216,8 @@ Add issue, Add finding, New test case, Create test case, Already covered, + Add 
 - **Leaving the page closes it**, dropping what was typed. Only a comment or link typed on a case is kept.
 - **Width:** a short form (one or two fields, such as New issue) keeps its fields to about 680px instead of the card's full width; the card keeps its width.
 - **Buttons** at the bottom right: Cancel, then Save, the same size.
+- **Two short fields that belong together** (Feature and Sub feature in Edit) sit side by side, half the width each (`.pair`), one under the other on a narrow screen.
+- **Renaming in place** (a section's name in Run): a small muted ✎ right after the name (`.path-edit`, blue on hover). It turns the header into text fields with the current names (grey border, as all text fields), then Save and Cancel; Enter saves, Escape cancels.
 - **A long setup page** (Setup › Workbook, one card per tab of the workbook) keeps its buttons in a bar that stays at the bottom of the window (`.setup-bar`): all at the right: a muted line when there is something to say ("Not saved yet. Save to start test cycles."), then Delete, Cancel and Save. At phone width the line goes above the buttons.
 
 ### Popups

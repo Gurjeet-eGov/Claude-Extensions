@@ -36,6 +36,7 @@ function api_startCycle(tab, label) { return tr_call_(function () { return tr_st
 function api_addCases(tab, items, cycle) { return tr_call_(function () { return tr_addCases(tab, items, cycle); }); }
 function api_editCase(tab, key, sh, row, fields) { return tr_call_(function () { return tr_editCase(tab, key, sh, row, fields); }); }
 function api_updateCase(req) { return tr_call_(function () { return tr_updateCase(req); }); }
+function api_setGroup(req) { return tr_call_(function () { return tr_setGroup(req); }); }
 function api_retireCase(req) { return tr_call_(function () { return tr_retireCase(req); }); }
 function api_restoreCase(req) { return tr_call_(function () { return tr_restoreCase(req); }); }
 function api_listFindings() { return tr_call_(function () { return tr_listFindings(); }); }

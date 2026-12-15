@@ -959,8 +959,20 @@ function tr_editCase_(tabName, key, sh, rowHint, fields, opts) {
   var asTyped = !!(opts && opts.asTyped);
   var written = [];
   var skipped = [];
-  TRCore.EDITABLE.forEach(function (f) {
+  // Feature and Sub feature: what the case's section says, written so that merged blocks and rows
+  // that continue the row above keep theirs (tr_writeGroup_); a value it already has is not written
+  var group = {};
+  var self = (fields && (fields.feature != null || fields.subFeature != null)) ? tr_cases_(m).filter(function (c) { return c.row === r; })[0] : null;
+  ['feature', 'subFeature'].forEach(function (f) {
     if (!fields || fields[f] == null) return;
+    if (m.fields[f] < 0) { skipped.push(f); return; }
+    var v = TRCore.tidyText(TRCore.cleanText(fields[f], 300));
+    if (self && self[f === 'feature' ? 'group1' : 'group2'] === v) return;
+    if (!v && tr_fillsDown_(m)) throw tr_err_('BAD_INPUT', 'In ' + m.tab + ' a blank ' + (f === 'feature' ? 'Feature' : 'Sub feature') + ' continues the row above, so give it a name.');
+    group[f] = v;
+  });
+  TRCore.EDITABLE.forEach(function (f) {
+    if (!fields || fields[f] == null || f === 'feature' || f === 'subFeature') return;
     if (m.fields[f] < 0) { skipped.push(f); return; }
     var v;
     if (f === 'expected' && (!asTyped || Array.isArray(fields[f]) || TRCore.isBulleted(m.values[r - 1][m.fields[f]]))) {
@@ -973,11 +985,99 @@ function tr_editCase_(tabName, key, sh, rowHint, fields, opts) {
     else m.sheet.getRange(r, m.fields[f] + 1).setValue(TRCore.cellSafe(v));
     written.push(f);
   });
+  Object.keys(group).forEach(function (f) { tr_writeGroup_(tabName, f, [r], group[f]); written.push(f); });
   return { ok: true, row: r, written: written, skipped: skipped };
 }
 
 function tr_editCase(tabName, key, sh, rowHint, fields) {
   return tr_withLock_(function () { return tr_editCase_(tabName, key, sh, rowHint, fields); });
+}
+
+/** Does a blank Feature / Sub feature cell continue the row above in this tab? (Only one of the two columns, as buildCases reads it.) */
+function tr_fillsDown_(m) {
+  return !(m.fields.feature >= 0 && m.fields.subFeature >= 0) && m.tcfg.fillDown !== false;
+}
+
+/**
+ * Write a Feature or Sub feature (field) for some cases (rows: sheet rows) without moving any other case
+ * to another section. No lock: callers hold it.
+ * - A merged block wholly inside these rows keeps its merge: its first cell is written. One that also
+ *   covers other rows is split first, each of its cells keeping the old value.
+ * - In a tab where a blank cell continues the row above, a row below that only inherited its value from
+ *   a changed row gets that value written, so it stays where it was.
+ */
+function tr_writeGroup_(tabName, field, rows, value) {
+  var m = tr_open_(tabName);
+  var col = m.fields[field];
+  if (col < 0) return { written: 0 };
+  var v = TRCore.tidyText(TRCore.cleanText(value, 300));
+  var want = {};
+  (rows || []).forEach(function (r) { want[r] = true; });
+  var sh = m.sheet;
+  var n = m.lastRow - m.headerRow;
+  var range = n > 0 ? sh.getRange(m.headerRow + 1, col + 1, n, 1) : null;
+  var blocks = range && typeof range.getMergedRanges === 'function' ? range.getMergedRanges() : [];
+  blocks.forEach(function (b) {
+    var top = b.getRow();
+    var bottom = b.getLastRow();
+    var r;
+    var all = true;
+    var any = false;
+    for (r = top; r <= bottom; r++) { if (want[r]) any = true; else all = false; }
+    if (!any) return;
+    if (all) {
+      sh.getRange(top, b.getColumn()).setValue(TRCore.cellSafe(v));
+      for (r = top; r <= bottom; r++) delete want[r];
+      return;
+    }
+    var old = String(m.values[top - 1][col] || '');
+    if (typeof b.breakApart === 'function') b.breakApart();
+    for (r = top + 1; r <= bottom; r++) sh.getRange(r, col + 1).setValue(TRCore.cellSafe(old));
+  });
+  var fresh = tr_open_(tabName);
+  var gk = field === 'feature' ? 'group1' : 'group2';
+  if (tr_fillsDown_(fresh)) {
+    var last = '';
+    tr_cases_(fresh).forEach(function (c) {
+      var raw = String(fresh.values[c.row - 1][col] || '').trim();
+      var cell = want[c.row] ? v : raw;
+      if (!cell && !want[c.row] && c[gk] && last !== c[gk]) { sh.getRange(c.row, col + 1).setValue(TRCore.cellSafe(c[gk])); cell = c[gk]; }
+      if (cell) last = cell;
+    });
+  }
+  Object.keys(want).forEach(function (r) { sh.getRange(Number(r), col + 1).setValue(TRCore.cellSafe(v)); });
+  return { written: (rows || []).length };
+}
+
+/**
+ * Rename a section: the Feature and/or Sub feature of the cases in it. req: { tab, keys (the section's
+ * cases), feature?, subFeature? }. Only a value that differs from the section's is written. With both
+ * columns in the tab, either may be blank but not both; with one, it can't be blank (a blank continues the
+ * row above). Returns { cases }.
+ */
+function tr_setGroup(req) {
+  req = req || {};
+  return tr_withLock_(function () {
+    var m = tr_open_(req.tab);
+    var keys = (Array.isArray(req.keys) ? req.keys : []).map(String);
+    var cases = tr_cases_(m).filter(function (c) { return keys.indexOf(c.key) >= 0; });
+    if (!cases.length) throw tr_err_('NO_CASE', 'Those test cases are not in ' + m.tab + ' any more. Refresh.');
+    var vals = {};
+    ['feature', 'subFeature'].forEach(function (f) { if (req[f] != null && m.fields[f] >= 0) vals[f] = TRCore.tidyText(TRCore.cleanText(req[f], 300)); });
+    var fields = Object.keys(vals);
+    if (!fields.length) throw tr_err_('BAD_INPUT', 'This tab has no Feature or Sub feature column to rename.');
+    if (fields.every(function (f) { return !vals[f]; })) throw tr_err_('BAD_INPUT', 'Give the feature or the sub feature a name.');
+    if (tr_fillsDown_(m) && fields.some(function (f) { return !vals[f]; })) throw tr_err_('BAD_INPUT', 'Give the section a name: in ' + m.tab + ' a blank cell continues the row above.');
+    var rows = cases.map(function (c) { return c.row; });
+    var changed = [];
+    fields.forEach(function (f) {
+      var gk = f === 'feature' ? 'group1' : 'group2';
+      if (cases.every(function (c) { return c[gk] === vals[f]; })) return;
+      tr_writeGroup_(m.tab, f, rows, vals[f]);
+      changed.push(f);
+    });
+    return { ok: true, cases: cases.length, changed: changed };
+  });
 }
 
 // -----------------------------------------------------------------------------

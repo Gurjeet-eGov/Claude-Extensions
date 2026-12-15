@@ -312,6 +312,15 @@ class XRange {
     return out;
   }
 
+  /** Split the merged blocks that overlap this range (as Sheets' breakApart): the first cell keeps the value, the others are empty. */
+  breakApart() {
+    const blocks = this.getMergedRanges();
+    if (!blocks.length) return this;
+    this.write();
+    for (const b of blocks) this.ws.unMergeCells(`${cellRef(b.col, b.row)}:${cellRef(b.getLastColumn(), b.getLastRow())}`);
+    return this;
+  }
+
   getDisplayValues() {
     const out = [];
     for (let i = 0; i < this.numRows; i++) {

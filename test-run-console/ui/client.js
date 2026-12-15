@@ -294,7 +294,7 @@
 
   function loadTab(cycle, quiet) {
     if (!S.tab) return Promise.resolve();
-    if (!quiet) { S.loading = true; render(); }
+    if (!quiet) { S.loading = true; S.pathEdit = null; render(); } // another tab or cycle: no section is being renamed
     return api('api_loadTab', S.tab, cycle || '').then(function (m) {
       S.loading = false;
       if (!m.ok) { toast(m.error, 'bad'); render(); return; }
@@ -885,11 +885,13 @@
    *      with the value, instead of keeping it in S.form), free (single: a value typed in the search box
    *      may be used), prefix (HTML before the value, e.g. "Workbook"), cls (on the wrapper),
    *      placeholder ('Select'), tagLabel(v), tagTitle(v), title, disabled,
-   *      label (its name when no <label for> can carry it, e.g. in a table row: read out before the value) }
+   *      label (its name when no <label for> can carry it, e.g. in a table row: read out before the value),
+   *      clearable (single: the list starts with "None", which empties the value; the field then reads "None") }
    * The search box shows from 9 options up, and always where a new value may be typed (free).
    */
   function dropdown(o) {
     var multi = !!o.values;
+    if (o.clearable && !multi && !o.placeholder) o = Object.assign({}, o, { placeholder: 'None' });
     var opts = (o.options || []).map(function (x) { return typeof x === 'string' ? { value: x, label: x } : x; });
     var open = S.ddOpen === o.bind && !o.disabled;
     var picked = multi ? o.values : (o.value == null ? '' : String(o.value));
@@ -908,7 +910,11 @@
       h += '<div class="multi-pop">';
       // the search box stays put at the top; only the list below it scrolls
       if (search) h += '<input type="search" class="dd-search" id="ddQ" data-dd-q="' + dd + '" value="' + esc(S.ddQ || '') + '" placeholder="' + (o.free ? 'Search, or type a new one' : 'Search') + '" autocomplete="off" aria-label="Search the list">';
-      h += '<div class="dd-list" role="' + (multi ? 'group' : 'listbox') + '">' + hits.map(function (x) {
+      h += '<div class="dd-list" role="' + (multi ? 'group' : 'listbox') + '">';
+      if (o.clearable && !multi && !q) {
+        h += '<button type="button" class="dd-opt dd-item dd-clear' + (picked ? '' : ' on') + '" role="option" aria-selected="' + !picked + '" data-action="dd-pick" data-dd="' + dd + '"' + (o.change ? ' data-change-to="' + esc(o.change) + '"' : '') + ' data-value=""><span class="dd-label">None</span></button>';
+      }
+      h += hits.map(function (x) {
         var on = multi ? picked.indexOf(x.value) >= 0 : x.value === picked;
         var body = '<span class="dd-label">' + esc(x.label) + '</span>' + (x.hint ? ' <span class="dd-hint">' + esc(x.hint) + '</span>' : '');
         return multi
@@ -1052,18 +1058,24 @@
       return withRail(rail, h + '<div class="empty card">' + msg + '</div>');
     }
     if (S.caseTool) h += casesDatalist();
+    // ✎ beside a section's name renames its Feature / Sub feature: sections built from those columns only
+    var canRename = !S.readOnly && m.plan.source !== 'plan' && (hasField('feature') || hasField('subFeature'));
     vps.forEach(function (vp) {
       var p = vp.p;
       var left = vp.counts.none;
       var collapsed = !!S.collapsed[p.id];
       var meta = [p.persona, p.setup].filter(Boolean).join(' · ');
-      h += '<section class="card path' + (collapsed ? ' collapsed' : '') + '">' +
-        '<button class="path-head" data-action="toggle-path" data-path="' + esc(p.id) + '" aria-expanded="' + !collapsed + '">' +
-        '<svg class="chev" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="2"/></svg>' +
-        // a path with no name: cases whose Feature and Sub feature are both blank (a blank bar, read out all the same)
-        '<span class="grow"><span class="path-title">' + (p.name ? esc(p.name) : '<span class="sr">No feature or sub feature</span>') + '</span>' + (meta ? '<span class="path-meta"> · ' + esc(meta) + '</span>' : '') + '</span>' +
-        TR.bar(vp.counts, true) +
-        '<span class="path-left' + (left ? '' : ' done') + '">' + (left ? left + ' of ' + vp.counts.total + ' left' : '✓ done') + '</span></button>';
+      h += '<section class="card path' + (collapsed ? ' collapsed' : '') + '">';
+      if (canRename && S.pathEdit && S.pathEdit.id === p.id) h += pathEditor(p);
+      else {
+        h += '<div class="path-headrow"><button class="path-head" data-action="toggle-path" data-path="' + esc(p.id) + '" aria-expanded="' + !collapsed + '">' +
+          '<svg class="chev" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="2"/></svg>' +
+          // a path with no name: cases whose Feature and Sub feature are both blank (a blank bar, read out all the same)
+          '<span class="path-title">' + (p.name ? esc(p.name) : '<span class="sr">No feature or sub feature</span>') + '</span>' + (meta ? '<span class="path-meta"> · ' + esc(meta) + '</span>' : '') + '</button>' +
+          (canRename ? '<button class="path-edit" data-action="path-edit" data-path="' + esc(p.id) + '" aria-label="Rename ' + esc(p.name || 'this section') + '" title="Rename this section">✎</button>' : '') +
+          '<span class="path-rest" data-action="toggle-path" data-path="' + esc(p.id) + '">' + TR.bar(vp.counts, true) +
+          '<span class="path-left' + (left ? '' : ' done') + '">' + (left ? left + ' of ' + vp.counts.total + ' left' : '✓ done') + '</span></span></div>';
+      }
       if (!collapsed) {
         h += '<div class="path-body">';
         vp.steps.forEach(function (s) {
@@ -1075,6 +1087,62 @@
       h += '</section>';
     });
     return withRail(rail, h);
+  }
+
+  /** Every case of a section, whatever the filters show. */
+  function pathKeys(p) { return [].concat.apply([], (p.steps || []).map(function (s) { return s.cases || []; })); }
+
+  /** A section's Feature and Sub feature, as its cases have them. */
+  function pathGroups(p) {
+    var c = S.byKey[pathKeys(p)[0]] || {};
+    return { feature: c.group1 || '', subFeature: c.group2 || '' };
+  }
+
+  /** The section's name being edited as text: Feature and/or Sub feature (the columns the tab has), Save and Cancel. */
+  function pathEditor(p) {
+    var g = pathGroups(p);
+    var pre = 'pe:' + p.id + ':';
+    var n = pathKeys(p).length;
+    var h = '<div class="path-editor">';
+    if (hasField('feature')) h += '<label for="peFeature">Feature</label><input id="peFeature" data-path-edit="' + esc(p.id) + '" data-bind="' + esc(pre + 'feature') + '" value="' + esc(val(pre + 'feature', g.feature)) + '" autocomplete="off">';
+    if (hasField('subFeature')) h += '<label for="peSub">Sub feature</label><input id="peSub" data-path-edit="' + esc(p.id) + '" data-bind="' + esc(pre + 'subFeature') + '" value="' + esc(val(pre + 'subFeature', g.subFeature)) + '" autocomplete="off">';
+    return h + '<button class="primary" data-action="path-save" data-path="' + esc(p.id) + '">Save</button><button class="ghost" data-action="path-cancel" data-path="' + esc(p.id) + '">Cancel</button>' +
+      '<span class="small faint">Enter saves, Escape cancels · ' + plural(n, 'case') + ' in this section</span></div>';
+  }
+
+  function pathById(id) { return ((S.model && S.model.paths) || []).filter(function (p) { return p.id === id; })[0] || null; }
+
+  function openPathEdit(id) {
+    S.pathEdit = { id: id };
+    render();
+    var el = $('peSub') || $('peFeature');
+    if (el) { el.focus(); el.select(); }
+  }
+
+  function closePathEdit() {
+    if (S.pathEdit) clearForm('pe:' + S.pathEdit.id + ':');
+    S.pathEdit = null;
+  }
+
+  /** Save a section's new name: every case in it gets the Feature / Sub feature typed. */
+  function savePath(id) {
+    var p = pathById(id);
+    if (!p) { closePathEdit(); render(); return; }
+    var g = pathGroups(p);
+    var pre = 'pe:' + id + ':';
+    var req = { tab: S.tab, keys: pathKeys(p) };
+    if (hasField('feature')) req.feature = String(val(pre + 'feature', g.feature)).replace(/\s+/g, ' ').trim();
+    if (hasField('subFeature')) req.subFeature = String(val(pre + 'subFeature', g.subFeature)).replace(/\s+/g, ' ').trim();
+    if (req.feature === g.feature && req.subFeature === g.subFeature) { closePathEdit(); render(); return; }
+    if (!req.feature && !req.subFeature) { toast('Give the feature or the sub feature a name.', 'bad'); return; }
+    queueWrite(function () { return api('api_setGroup', req); }).then(function (r) {
+      if (!r.ok) { writeError(r); return; }
+      closePathEdit();
+      var both = hasField('feature') && hasField('subFeature');
+      var name = both ? (req.feature || '–') + ' · ' + (req.subFeature || '–') : (req.feature != null ? req.feature : req.subFeature);
+      toast('Renamed to ' + name + ' for ' + plural(r.cases, 'case') + '.');
+      loadTab(cycleLabel(), true);
+    });
   }
 
   /** A screen with its filters in a column on the left (in view while scrolling) and its content on the right. */
@@ -1148,7 +1216,7 @@
 
   function metaLines(c) {
     var who = [c.testedBy, c.testedOn].filter(Boolean).join(' · ');
-    return (who ? '<div class="meta-line">Last marked: ' + esc(who) + '</div>' : '') + '<div class="meta-line faint">Row ' + c.row + ' in the workbook</div>';
+    return who ? '<div class="meta-line">Last marked: ' + esc(who) + '</div>' : '';
   }
 
   /** The case's issues, links in full (a reference where there is no link). */
@@ -1193,7 +1261,7 @@
       issueChips(c.issues, !S.readOnly) + '</div>';
     if (cur().hasComment) {
       a += '<div><label for="comment" class="note-label">Comment <span class="faint">' + (failing ? '(what went wrong)' : '(optional)') + '</span></label><textarea id="comment" data-comment rows="' + rowsFor(d.comment != null ? d.comment : c.comments[ci], 2, 8, 46) + '" placeholder="Enter saves, Shift+Enter for a new line."' + dis + '>' + esc(d.comment != null ? d.comment : (c.comments[ci] || '')) + '</textarea></div>';
-      a += '<div class="row"><button data-action="save-note"' + dis + ' title="Save the comment without changing the result">Save</button></div>';
+      a += '<div class="row"><button data-action="save-note"' + dis + ' title="Save the comment without changing the result">Save Comment</button></div>';
     }
     a += '<div class="case-tools" role="group" aria-label="Change this test case">' +
       '<button data-action="case-tool" data-mode="edit" title="Change the scenario, steps or expected result (E)"' + dis + '>✎ Edit</button>' +
@@ -1224,11 +1292,18 @@
     { f: 'preCondition', label: 'Pre condition', rows: 2 },
     { f: 'testData', label: 'Test data', rows: 2 },
     { f: 'expected', label: 'Expected result', rows: 3 },
-    { f: 'testType', label: 'Test type', list: 'testType' }
+    { f: 'testType', label: 'Test type', list: 'testType' },
+    // the case's section: side by side, pick one the tab has or type a new one (the case moves to it)
+    { f: 'feature', label: 'Feature', list: 'group1', group: true },
+    { f: 'subFeature', label: 'Sub feature', list: 'group2', group: true }
   ];
 
-  /** A field as it is in the cell, tidied: no trailing spaces, no blank lines at the ends. */
-  function editValue(c, f) { return TR.cellLines(c[f] || '').join('\n'); }
+  /** A field as it is in the cell, tidied: no trailing spaces, no blank lines at the ends. Feature and Sub feature: as the case's section has them. */
+  function editValue(c, f) {
+    if (f === 'feature') return c.group1 || '';
+    if (f === 'subFeature') return c.group2 || '';
+    return TR.cellLines(c[f] || '').join('\n');
+  }
 
   /** Textarea rows for a text: its lines, counting long lines as several, between min and max. */
   function rowsFor(text, min, max, perLine) {
@@ -1242,21 +1317,23 @@
     var pre = 'ce:' + c.key + ':';
     var dis = S.readOnly ? ' disabled' : '';
     var h = '<div class="tool-title">Edit ' + esc(caseLabel(c)) + '</div><div class="edit-form">';
-    EDIT_FIELDS.forEach(function (d) {
-      if (!hasField(d.f)) return;
+    var field = function (d) {
       var id = 'ce_' + d.f;
       var v = val(pre + d.f, editValue(c, d.f));
-      h += '<div><label for="' + id + '">' + esc(d.label) + '</label>' +
+      return '<div><label for="' + id + '">' + esc(d.label) + '</label>' +
         (d.rows ? '<textarea id="' + id + '" data-bind="' + esc(pre + d.f) + '" rows="' + rowsFor(v, d.rows, 12) + '"' + dis + '>' + esc(v) + '</textarea>'
-          : dropdown({ bind: pre + d.f, id: id, options: valuesIn(S.model.cases, d.list), value: v, free: true, disabled: S.readOnly })) + '</div>';
-    });
-    if (cur() && cur().hasComment) {
-      h += '<div><label for="ce_note">What changed and why (optional; added to the comment as “Updated: …”)</label>' +
-        '<input id="ce_note" data-bind="' + esc(pre + 'note') + '" placeholder="e.g. Pincode now comes from the boundary, not the map" value="' + esc(val(pre + 'note', '')) + '"' + dis + '></div>';
-    }
-    h += '<div class="row"><span class="small faint">Writes straight into row ' + c.row + ' of the workbook.</span><span class="grow"></span><button class="ghost" data-action="case-tool-cancel">Cancel</button><button class="primary" data-action="save-case"' + dis + '>Save</button></div></div>';
+          // with both columns a blank one is allowed ("–"): None empties it; with one, a blank continues the row above
+          : dropdown({ bind: pre + d.f, id: id, options: valuesIn(S.model.cases, d.list), value: v, free: true, clearable: !!d.group && bothGroups(), disabled: S.readOnly })) + '</div>';
+    };
+    EDIT_FIELDS.forEach(function (d) { if (!d.group && hasField(d.f)) h += field(d); });
+    var groups = EDIT_FIELDS.filter(function (d) { return d.group && hasField(d.f); });
+    if (groups.length) h += '<div class="pair">' + groups.map(field).join('') + '</div>';
+    h += '<div class="row"><span class="grow"></span><button class="ghost" data-action="case-tool-cancel">Cancel</button><button class="primary" data-action="save-case"' + dis + '>Save</button></div></div>';
     return h;
   }
+
+  /** Does the tab have both a Feature and a Sub feature column? (Then a blank one stays blank.) */
+  function bothGroups() { return hasField('feature') && hasField('subFeature'); }
 
   /** The reason to suggest when deprecating: what the tester already wrote in this cycle's comment. */
   function defaultReason(c) {
@@ -1337,20 +1414,28 @@
       fields[d.f] = v;
       changed++;
     });
-    var note = String(val(pre + 'note', '')).trim();
     if (fields.scenario != null && !String(fields.scenario).trim()) { toast('The scenario cannot be empty.', 'bad'); return; }
-    if (!changed && !note) { toast('Nothing changed.'); return; }
+    if (!bothGroups() && ((fields.feature != null && !fields.feature.trim()) || (fields.subFeature != null && !fields.subFeature.trim()))) {
+      toast('Give it a ' + (fields.feature != null ? 'feature' : 'sub feature') + ': in this tab a blank one continues the row above.', 'bad');
+      return;
+    }
+    if (!changed) { toast('Nothing changed.'); return; }
+    var moved = fields.feature != null || fields.subFeature != null;
+    var section = bothGroups()
+      ? ((fields.feature != null ? fields.feature : c.group1) || '–') + ' · ' + ((fields.subFeature != null ? fields.subFeature : c.group2) || '–')
+      : (fields.feature != null ? fields.feature : fields.subFeature);
     S.pending[c.key] = true;
     render();
     queueWrite(function () {
-      return api('api_updateCase', { tab: S.tab, key: c.key, sh: c.sh, row: c.row, cycle: cy.label, fields: fields, note: note });
+      return api('api_updateCase', { tab: S.tab, key: c.key, sh: c.sh, row: c.row, cycle: cy.label, fields: fields });
     }).then(function (r) {
       delete S.pending[c.key];
       if (!r.ok) { writeError(r); return; }
       clearForm(pre);
       S.caseTool = null;
       if (r.key) { S.selected = r.key; if (S.keep[c.key]) S.keep[r.key] = true; }
-      toast('Saved ' + caseLabel(c) + ' in the workbook' + (note ? ', with the note in the comment.' : '.'));
+      S.scrollToSel = true; // in its new section, if it moved
+      toast('Saved ' + caseLabel(c) + ' in the workbook.' + (moved ? ' It is now in ' + String(section).trim() + '.' : ''));
       loadTab(cycleLabel(), true);
     });
   }
@@ -4054,6 +4139,9 @@
       render();
     },
     'toggle-path': function (el) { var id = el.getAttribute('data-path'); S.collapsed[id] = !S.collapsed[id]; render(); },
+    'path-edit': function (el) { if (S.readOnly) return; closePathEdit(); openPathEdit(el.getAttribute('data-path')); },
+    'path-save': function (el) { savePath(el.getAttribute('data-path')); },
+    'path-cancel': function () { closePathEdit(); render(); },
     'collapse-all': function () { S.model.paths.forEach(function (p) { S.collapsed[p.id] = true; }); render(); },
     'expand-all': function () { S.collapsed = {}; render(); },
     'toggle-all': function () {
@@ -5303,7 +5391,8 @@
     if (e.key === 'Enter' && e.target && e.target.hasAttribute && e.target.hasAttribute('data-dd-q')) {
       // Enter in the search box: take the first match (single choice), or the typed value
       e.preventDefault();
-      var first = e.target.closest('.multi-pop').querySelector('.dd-list button.dd-item');
+      var pop = e.target.closest('.multi-pop');
+      var first = pop.querySelector('.dd-list button.dd-item:not(.dd-clear)') || pop.querySelector('.dd-list button.dd-item');
       if (first) first.click();
       return;
     }
@@ -5312,6 +5401,9 @@
     if (t.matches('input, textarea, select')) {
       if (t.id === 'cycRename' && e.key === 'Enter') { e.preventDefault(); renameCycle(); return; }
       if (t.id === 'cycRename' && e.key === 'Escape') { delete S.form.cycRen; delete S.form['cycRen:label']; render(); return; }
+      // a section's name, edited as text beside its bar
+      if (t.hasAttribute('data-path-edit') && e.key === 'Enter') { e.preventDefault(); savePath(t.getAttribute('data-path-edit')); return; }
+      if (t.hasAttribute('data-path-edit') && e.key === 'Escape') { closePathEdit(); render(); return; }
       if (e.key === 'Escape') { t.blur(); return; }
       if (e.key === 'Enter' && !e.shiftKey && t.hasAttribute('data-comment')) { e.preventDefault(); t.blur(); saveNote(); }
       if (e.key === 'Enter' && t.hasAttribute('data-issue')) { e.preventDefault(); addIssueLink(); }
