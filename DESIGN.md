@@ -224,8 +224,13 @@ Add issue, Add finding, New test case, Create test case, Already covered, + Add 
 - **Width:** a short form (one or two fields, such as New issue) keeps its fields to about 680px instead of the card's full width; the card keeps its width.
 - **Buttons** at the bottom right: Cancel, then Save, the same size.
 - **Two short fields that belong together** (Feature and Sub feature in Edit) sit side by side, half the width each (`.pair`), one under the other on a narrow screen.
-- **Renaming in place** (a section's name in Run): a small muted ✎ right after the name (`.path-edit`, blue on hover). It turns the header into text fields with the current names (grey border, as all text fields), then Save and Cancel; Enter saves, Escape cancels.
-- **A long setup page** (Setup › Workbook, one card per tab of the workbook) keeps its buttons in a bar that stays at the bottom of the window (`.setup-bar`): all at the right: a muted line when there is something to say ("Not saved yet. Save to start test cycles."), then Delete, Cancel and Save. At phone width the line goes above the buttons.
+- **Renaming in place** (a section's name in Run; the workbook's name and each test suite's name in Setup › Workbook, the only place those two are renamed): a small muted ✎ right after the name (`.path-edit`, blue on hover). It turns the header into text fields with the current names (grey border, as all text fields), then Save and Cancel; Enter saves, Escape cancels.
+  - In Setup › Workbook the field (`.rename-box`) is followed by `.xlsx` for the workbook, or by a count for a test suite ("12 / 31": Excel allows 31 characters). Under it, a grey hint says what else changes ("The Excel tab is renamed too."); what goes wrong takes its place in `.bad-text` and goes as soon as the name changes.
+- **A long setup page** (Setup › Workbook) keeps its buttons in a bar that stays at the bottom of the window (`.setup-bar`): all at the right: a muted line when there is something to say ("Not saved yet. Save to start test cycles.", or "Not saved yet." after a change in Use as), then Delete, Cancel and Save. At phone width the line goes above the buttons.
+- **Setup › Workbook** reads top to bottom as the workbook, its test suites, then its other tabs:
+  1. A workbook card (`.wb-card`): a small upper-case label (`.eyebrow`: WORKBOOK), the workbook's name as the card's title with ✎, **⤒ Import workbook** at the right, and one muted line ("3 tabs: 2 test suites, 1 not used.").
+  2. A section heading with a count (`.sec-head`: **Test suites** 2, and a muted line), then a card per suite (`.suite-card`): its name with ✎ and "243 rows · tab 1 in Excel", **Use as** at the right (`.use-as`), then its parts, each under a line (`.suite-part`): **Test cycles** (an i explains them; a chip per cycle with ✎ and ×; the New cycle field) and **Columns**, folded.
+  3. **Other tabs** with a count: one compact row each (`.other-row`): name, rows, **Use as**. Choosing Test suite there moves it up at once; Save keeps it.
 
 ### Popups
 
@@ -260,6 +265,7 @@ For reference you glance at, such as the keyboard shortcuts behind a **?**. Not 
 ### Empty and loading states
 
 - **Empty** (`.empty`): centred, an `h3` saying what's empty and a line saying what to do, often with the one button that fixes it. Example: "Nothing matches" / "Clear the search, or pick another filter on the left."
+  - A test suite with no test cycle (`.empty.no-cycle`, Run and Summary): in the middle of the page, "<Suite> has no test cycle", then for Admin "To run this suite, add a test cycle in Setup." with **Open Setup**, for others "No test cycle created for this suite, please check with Admin." No test cases show, so nothing can be marked.
 - **Loading** (`.loading`): text with an ellipsis, "Loading the workbook…". A pending result pulses (`.dot.pending`).
 - **Waiting on an outside service** (GitHub, in Known issues): the table greys out (`.spin-wrap.busy`: 40% opacity, no clicks) under a 34px `--accent` spinner (`.spinner`) in its middle. On the page's first load the spinner shows alone. Not for anything Test Run does itself.
 
@@ -310,7 +316,7 @@ Places where the code doesn't follow this guide yet. Don't copy them; fix them w
 | Where | Gap |
 |---|---|
 | Console | Sentence-case buttons from before the Title Case rule: "Restore to the run", "Start new cycle", "Refresh from GitHub" and others |
-| Console | Selects that are still the browser's own instead of `dropdown()`: Setup (a tab's role, Columns, Media) |
-| Console | Import sits in Setup › Workbook for now (it left the top bar); its place is still to be decided |
+| Console | Selects that are still the browser's own instead of `dropdown()`: Setup (a tab's Use as, Columns, Media) |
+| Console | Import sits on Setup › Workbook's workbook card for now (it left the top bar); its place is still to be decided |
 | Console | No `prefers-reduced-motion` rule for the pulsing dot |
 | Test Run Extension, Bug Reporter | See [docs/design-alignment.md](docs/design-alignment.md) |

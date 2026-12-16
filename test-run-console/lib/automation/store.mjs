@@ -335,6 +335,36 @@ export class AutomationStore {
     return m;
   }
 
+  /**
+   * A workbook or test suite was renamed: the runs attached to it follow. change(attach) gives the
+   * fields that change ({ book } or { tab }), or null for a run it doesn't touch. Returns how many moved.
+   */
+  renameAttach(change) {
+    let n = 0;
+    const next = this.index().map((m) => {
+      const to = change(m.attach);
+      if (!to) return m;
+      const run = this.run(m.id);
+      if (run) {
+        run.attach = { ...run.attach, ...to };
+        this.write(this.runFile(m.id), gzipSync(Buffer.from(JSON.stringify(run))));
+      }
+      n++;
+      return { ...m, attach: { ...m.attach, ...to } };
+    });
+    if (n) this.saveIndex(next);
+    return n;
+  }
+
+  /** A workbook was renamed: suites linked to it list the new name. */
+  renameBookInSuites(from, to) {
+    const list = this.suites();
+    let n = 0;
+    for (const s of list) if (Array.isArray(s.books) && s.books.includes(from)) { s.books = s.books.map((b) => (b === from ? to : b)); n++; }
+    if (n) this.writeSuites(list);
+    return n;
+  }
+
   /** Attach a run to another workbook › test suite › cycle. Returns { meta, removed }. */
   reattach(id, attach, keep = DEFAULT_KEEP) {
     const run = this.run(id);

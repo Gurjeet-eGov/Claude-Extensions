@@ -14,7 +14,7 @@
       if (!r.ok) { main.innerHTML = '<div class="banner bad">' + esc(r.error) + '</div>'; return; }
       state.cycle = r.cycle;
       var cp = document.getElementById('cyclePick');
-      cp.innerHTML = r.cycles.map(function (c) { return '<option value="' + esc(c.label) + '"' + (c.label === r.cycle ? ' selected' : '') + '>' + esc(c.label ? 'Cycle ' + c.label : 'Status') + '</option>'; }).join('');
+      cp.innerHTML = r.cycles.map(function (c) { return '<option value="' + esc(c.label) + '"' + (c.label === r.cycle ? ' selected' : '') + '>' + esc(c.label || 'Status') + '</option>'; }).join('');
       cp.classList.toggle('hidden', r.cycles.length < 2);
       document.title = 'Test Run summary: ' + r.tab;
       main.innerHTML = '<div class="summary-head"><h1>' + esc(TR.tabLabel(r.tab)) + '</h1><span class="muted">cycle ' + esc(r.cycle || '–') + ' · as of ' + esc(r.generatedAt) + '</span></div>' + TR.summaryHtml(r);

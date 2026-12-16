@@ -92,7 +92,16 @@ function normalizeApp(a = {}) {
     media: normalizeMedia(a.media),
     automation: normalizeAutomationSettings(a.automation), // { keep, checkEvery, excludeEnvironments }: runs kept per suite and cycle; minutes between looks at a GitHub run; environments the run form leaves out (set by the host)
     lock: cleanLock(a.lock), // { identity }: the host's own age key for the published automated results (lib/automation/seal.mjs)
+    renamed: cleanRenamed(a.renamed), // [{ from, to, at }]: the last workbook renames, so a page still on an old name reaches the new one
   };
+}
+
+/** The last 20 workbook renames, old file name to new. */
+function cleanRenamed(list) {
+  return (Array.isArray(list) ? list : [])
+    .filter((r) => r && isWorkbookName(r.from) && isWorkbookName(r.to) && r.from !== r.to)
+    .map((r) => ({ from: r.from, to: r.to, at: clip(r.at, 40) }))
+    .slice(-20);
 }
 
 /** Where this app sits in its repository ("test-run-console/"), for the paths it publishes to. */
@@ -207,6 +216,19 @@ export function createServer({ sheetsDir = join(ROOT, 'sheets'), tunnelBin, ghPa
     setCheckEvery: (n) => { app.automation = normalizeAutomationSettings({ ...app.automation, checkEvery: n }); saveApp(); return app.automation.checkEvery; },
     setExcludeEnvironments: (list) => { app.automation = normalizeAutomationSettings({ ...app.automation, excludeEnvironments: list }); saveApp(); return app.automation.excludeEnvironments; },
   });
+
+  /** A workbook renamed since a page loaded: the name it has now (the same name when it wasn't renamed, or is there again). */
+  function renamedBook(name) {
+    let n = String(name || '');
+    if (!n || !app.renamed.some((r) => r.from === n)) return n;
+    const have = new Set(lib.list().map((b) => b.name));
+    for (let i = 0; i < 20 && !have.has(n); i++) {
+      const r = app.renamed.filter((x) => x.from === n).pop();
+      if (!r) break;
+      n = r.to;
+    }
+    return n;
+  }
 
   async function openBook(name, person) {
     if (name && !mayOpen(person, name) && lib.list().some((b) => b.name === name)) throw err('FORBIDDEN', 'This workbook is not shared with you. Ask Admin.');
@@ -1381,6 +1403,10 @@ export function createServer({ sheetsDir = join(ROOT, 'sheets'), tunnelBin, ghPa
       // A custom header: plain cross-site forms and links cannot send it.
       if (req.headers['x-test-run'] !== '1') return json(403, { ok: false, code: 'FORBIDDEN', error: 'Missing X-Test-Run header.' });
 
+      // a workbook renamed since the page loaded: requests still naming the old one reach the new one
+      const askedBook = url.searchParams.get('book');
+      if (askedBook && renamedBook(askedBook) !== askedBook) url.searchParams.set('book', renamedBook(askedBook));
+
       if (req.method === 'GET' && path === '/api/status') {
         if (!person) return json(200, { ok: true, app: 'test-run', version: VERSION, instance: INSTANCE, auth: 'required' });
         const seen = mayOpen(person, app.last.book); // the host's open workbook, only if it is shared with them
@@ -1460,6 +1486,7 @@ export function createServer({ sheetsDir = join(ROOT, 'sheets'), tunnelBin, ghPa
       }
 
       const body = JSON.parse((await readBody(req, 4 * 1024 * 1024)).toString('utf8') || '{}');
+      if (body && typeof body.book === 'string') body.book = renamedBook(body.book);
       if (path === '/api/current') {
         const v = { book: clip(body.book, 260), tab: clip(body.tab, 160), cycle: clip(body.cycle, 60), caseKey: clip(body.caseKey, 200), at: Date.now() };
         selections.set(whoKey(person), v);
@@ -1510,6 +1537,26 @@ export function createServer({ sheetsDir = join(ROOT, 'sheets'), tunnelBin, ghPa
         saveApp();
         return json(200, { ...appInfo(person), deleted: name });
       }
+      if (path === '/api/books/rename') {
+        // The host only, from Setup › Workbook. What refers to the workbook by name follows it.
+        if (!isOwnerPerson(person)) return ownerOnly();
+        const from = String(body.from || '');
+        const r = await serial(async () => lib.rename(from, body.to));
+        if (r.unchanged) return json(200, { ...appInfo(person), renamed: { from, to: from }, unchanged: true });
+        const to = r.to;
+        evidence.renameBook(from, to);
+        automation.renameBook(from, to); // its runs, the suites linked to it, the runs going
+        const rep = reports.get(from); // a Complete Report made under the old name is made again when asked
+        if (rep && rep.file) { try { unlinkSync(rep.file); } catch { /* gone */ } }
+        reports.delete(from);
+        if (app.publish.books[from]) { delete app.publish.books[from]; app.publish.books[to] = true; }
+        for (const p of app.team.people) if (Array.isArray(p.books) && p.books.includes(from)) p.books = p.books.map((b) => (b === from ? to : b));
+        if (app.last.book === from) app.last.book = to;
+        for (const v of selections.values()) if (v.book === from) { v.book = to; v.at = Date.now(); }
+        app.renamed = cleanRenamed(app.renamed.filter((x) => x.from !== to).concat([{ from, to, at: new Date().toISOString() }]));
+        saveApp();
+        return json(200, { ...appInfo(person), renamed: { from, to } });
+      }
       if (path === '/api/books/select') {
         await serial(() => openBook(body.name, person));
         return json(200, appInfo(person));
@@ -1519,7 +1566,18 @@ export function createServer({ sheetsDir = join(ROOT, 'sheets'), tunnelBin, ghPa
         if (!/^api_\w+$/.test(fn)) return json(404, { ok: false, code: 'NO_FUNCTION', error: 'Unknown function.' });
         if (!mayCall(person, fn)) return json(403, { ok: false, code: 'FORBIDDEN', error: person.role === 'viewer' ? 'You can view this Test Run, not change it.' : 'Only the person running Test Run can do that.' });
         if (fn === 'api_mark') return json(200, await markWithEvidence(body, person));
+        if (fn === 'api_renameTab' && body.book && lib.excelOpen(body.book)) {
+          // Excel would save over the rename with the tab's old name
+          return json(200, { ok: false, code: 'EXCEL_OPEN', error: `“${body.book.replace(/\.xlsx$/i, '')}” is open in Excel. Close it there first.` });
+        }
         const out = await callApi(fn, Array.isArray(body.args) ? body.args : [], body.book, person);
+        if (fn === 'api_renameTab' && out && out.ok && !out.unchanged) {
+          // what refers to the test suite by name follows: its evidence, automation runs, the host's last place, what people have open
+          evidence.renameTab(out.book, out.from, out.to);
+          automation.renameTab(out.book, out.from, out.to);
+          if (app.last.book === out.book && app.last.tab === out.from) { app.last.tab = out.to; saveApp(); }
+          for (const v of selections.values()) if (v.book === out.book && v.tab === out.from) { v.tab = out.to; v.at = Date.now(); }
+        }
         if (fn === 'api_renameCycle' && out && out.ok && !out.unchanged) {
           // what refers to the cycle by name follows: its evidence, the host's last place, what people have open
           evidence.renameCycle(out.book, out.tab, out.from, out.to);

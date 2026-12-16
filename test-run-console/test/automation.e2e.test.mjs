@@ -87,7 +87,7 @@ test('Automation end to end in a browser', { skip: !chromium && 'Playwright not 
       await page.locator('.results-to', { hasText: 'Results go to CMS Sign Off (sample), the workbook open at the top right.' }).waitFor();
       assert.equal(await page.locator('#au_im_book').count(), 0, 'no Workbook dropdown: the workbook open');
       await page.locator('#au_im_tab > .grow', { hasText: TAB }).waitFor();
-      assert.equal(await page.locator('#au_im_cycle > .grow').textContent(), 'Cycle v2.12');
+      assert.equal(await page.locator('#au_im_cycle > .grow').textContent(), 'v2.12');
       assert.ok(await page.getByRole('button', { name: 'Import Results', exact: true }).isDisabled(), 'no file yet');
       const chooser = page.waitForEvent('filechooser');
       await page.getByRole('button', { name: '⤒ Choose Files' }).click();
@@ -96,7 +96,7 @@ test('Automation end to end in a browser', { skip: !chromium && 'Playwright not 
       await page.locator('#auBranch').fill('master');
       await page.locator('#auEnv').fill('net_two');
       await page.getByRole('button', { name: 'Import Results', exact: true }).click();
-      await toast('Imported 5 tests into CMS 2.20.1 › Cycle v2.12.');
+      await toast('Imported 5 tests into CMS 2.20.1 › v2.12.');
       assert.equal(await page.locator('tbody tr', { has: page.locator('[data-action=au-open]') }).count(), 2);
       await page.locator('.delta.bad', { hasText: '↓ from 75%' }).waitFor();
     });
@@ -142,15 +142,15 @@ test('Automation end to end in a browser', { skip: !chromium && 'Playwright not 
       await page.getByRole('button', { name: 'Change Cycle' }).click();
       await page.locator('#au_mv_tab').click();
       await page.locator('.multi-pop .dd-item', { hasText: 'CMS 2.20.1 Features' }).click();
-      assert.equal(await page.locator('#au_mv_cycle > .grow').textContent(), 'Cycle v2.20');
+      assert.equal(await page.locator('#au_mv_cycle > .grow').textContent(), 'v2.20');
       await page.locator('.item [data-action=au-move-save]').click();
-      await toast('Moved the run to CMS Sign Off (sample) › CMS 2.20.1 Features › Cycle v2.20.');
-      await page.locator('.auto-head .small', { hasText: 'CMS 2.20.1 Features › Cycle v2.20' }).waitFor();
+      await toast('Moved the run to CMS Sign Off (sample) › CMS 2.20.1 Features › v2.20.');
+      await page.locator('.auto-head .small', { hasText: 'CMS 2.20.1 Features › v2.20' }).waitFor();
       await page.getByRole('button', { name: 'Delete', exact: true }).click();
       const box = page.locator('.modal-box.confirm');
       await box.locator('h2', { hasText: `Delete “${NOW} · master · net_two”?` }).waitFor();
       await box.locator('.banner.bad', { hasText: 'This cannot be undone.' }).waitFor();
-      await box.locator('li', { hasText: 'CMS 2.20.1 Features › Cycle v2.20 keeps no runs.' }).waitFor();
+      await box.locator('li', { hasText: 'CMS 2.20.1 Features › v2.20 keeps no runs.' }).waitFor();
       await box.getByRole('button', { name: 'Delete Run' }).click();
       await toast(`Deleted the run from ${NOW}`);
       await page.locator('h2', { hasText: 'Runs' }).waitFor();
@@ -239,7 +239,7 @@ test('Summary › Automated, Auto badges on Run, and the published site unlockin
       await page.locator('.sum-note', { hasText: 'Automated results show here once a run is attached' }).waitFor();
       const b = page.locator('.seg.same button', { hasText: 'Automated' });
       assert.ok(await b.isDisabled());
-      assert.match(await b.getAttribute('title'), /No automated run is attached to .+ › Cycle v2\.20 yet/);
+      assert.match(await b.getAttribute('title'), /No automated run is attached to .+ › v2\.20 yet/);
     });
 
     await t.test('Run: Auto ✓ / ✗ on the cases automated tests name', async () => {

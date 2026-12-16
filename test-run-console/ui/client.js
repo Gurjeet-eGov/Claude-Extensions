@@ -490,11 +490,9 @@
       h += dropdown({
         bind: 'top:cycle', id: 'cyclePick', cls: 'top-dd cycle-dd', change: 'cycle', value: String(m.cycleIdx), prefix: '<span class="dd-prefix">Test cycle</span>',
         title: 'Test cycle (a status and comment column pair)',
-        options: m.cycles.map(function (c, i) { return { value: String(i), label: c.label ? 'Cycle ' + c.label : 'Status' }; })
+        options: m.cycles.map(function (c, i) { return { value: String(i), label: c.label || 'Status' }; }) // the name as in the workbook, no "Cycle" in front
       });
-    } else if (m) {
-      h += '<span class="small muted">No test cycle yet' + (isOwner() ? ': <button class="linkish" data-action="view" data-view="setup">start one in Setup</button>' : '') + '</span>';
-    }
+    } // a suite with no cycle: no dropdown; Run and Summary say so in the middle of the page
     h += '</div>';
     if (m && m.cases.length && m.cycles.length) {
       var live = liveCases();
@@ -923,7 +921,7 @@
     switch (S.view) {
       case 'issues': return banners + viewIssues();
       case 'findings': return banners + viewFindings();
-      case 'summary': return banners + viewSummary();
+      case 'summary': return banners + (m.cycles.length ? viewSummary() : noCycle());
       default: return banners + viewRun();
     }
   }
@@ -1091,14 +1089,20 @@
     return keys;
   }
 
+  /**
+   * A test suite with no test cycle (never started, or its only one removed in Setup): a message in
+   * the middle of Run and Summary instead of its test cases, so nothing can be marked.
+   */
+  function noCycle() {
+    return '<section class="empty card no-cycle"><h3>' + esc(TR.tabLabel(S.tab)) + ' has no test cycle</h3>' + (isOwner()
+      ? '<p>To run this suite, add a test cycle in Setup.</p><p style="margin-top:12px"><button class="primary" data-action="view" data-view="setup">Open Setup</button></p>'
+      : '<p>No test cycle created for this suite, please check with Admin.</p>') + '</section>';
+  }
+
   function viewRun() {
     var m = S.model;
     autoCycle(); // the Auto ✓ / ✗ badges: read once for this suite and cycle
-    if (!m.cycles.length) {
-      return '<div class="empty card"><h3>This tab has no status column yet</h3>' + (isOwner()
-        ? '<p>Start a cycle to add a <i>Test Status</i> and <i>Comment</i> column pair.</p><p style="margin-top:12px"><button class="primary" data-action="view" data-view="setup">Start a cycle in Setup</button></p>'
-        : '<p>Admin has not started a test cycle on this tab yet.</p>') + '</div>';
-    }
+    if (!m.cycles.length) return noCycle(); // no test cases, nothing to mark
     var f = S.filters;
     var types = distinct('testType');
     var nRetired = m.cases.length - liveCases().length;
@@ -1437,7 +1441,7 @@
     var cy = cur();
     var where = 'the comment for cycle <b>' + esc(cy.label || 'Status') + '</b>';
     if (!cy.hasComment) {
-      return '<div class="note bad">Cycle ' + esc(cy.label || 'Status') + ' has no Comment column, so the reason has nowhere to go. Add a Comment column next to its status column first.</div>' +
+      return '<div class="note bad">The test cycle “' + esc(cy.label || 'Status') + '” has no Comment column, so the reason has nowhere to go. Add a Comment column next to its status column first.</div>' +
         '<div class="row"><span class="grow"></span><button class="ghost" data-action="case-tool-cancel">Back</button></div>';
     }
     var h;
@@ -2115,7 +2119,7 @@
     if (sm.hasCycle) {
       var st = val(prefix + ':status', defaultStatus(it, sm));
       var sid = prefix.replace(/[^\w-]/g, '_') + '_status';
-      h += '<div><label for="' + sid + '" title="' + esc(sm.cycle ? 'Cycle ' + sm.cycle : 'Status') + '">Result in current test cycle</label>' +
+      h += '<div><label for="' + sid + '" title="' + esc(sm.cycle || 'Status') + '">Result in current test cycle</label>' +
         dropdown({ bind: prefix + ':status', id: sid, options: [{ value: '', label: 'Not run yet' }].concat(sm.statusOptions.map(function (o) { return { value: o.value, label: o.value }; })), value: st, search: false, disabled: S.readOnly }) + '</div>';
       if (sm.hasComment) h += '<div><label>Comment</label><input data-bind="' + esc(prefix + ':comment') + '" value="' + esc(val(prefix + ':comment', '')) + '"' + dis + '></div>';
     }
@@ -2347,7 +2351,7 @@
   }
   function enc(v) { return encodeURIComponent(v == null ? '' : v); }
   function bookTitle(b) { return String(b || '').replace(/\.xlsx$/i, ''); }
-  function cycleText(c) { return c ? 'Cycle ' + c : 'Status'; }
+  function cycleText(c) { return c || 'Status'; } // a cycle's own name, as in the workbook
   function plural(n, one, many) { return n + ' ' + (n === 1 ? one : (many || one + 's')); }
   function auKeepText(n) { return n === 1 ? 'The last run is kept' : 'The last ' + n + ' runs are kept'; }
   function attachText(a) { return bookTitle(a.book) + ' › ' + a.tab + ' › ' + cycleText(a.cycle); }
@@ -2492,9 +2496,12 @@
     return h + '<div class="link-path">' +
       dropdown({ bind: 'au:' + prefix + ':tab', id: 'au_' + prefix + '_tab', cls: 'top-dd', value: t, prefix: '<span class="dd-prefix">Test suite</span>', title: 'Test suite', disabled: !tg, placeholder: tg ? 'Select' : 'Loading',
         options: tabs.map(function (x) { return { value: x.name, label: TR.tabLabel(x.name) }; }) }) +
-      dropdown({ bind: 'au:' + prefix + ':cycle', id: 'au_' + prefix + '_cycle', cls: 'top-dd', value: val('au:' + prefix + ':cycle', ''), prefix: '<span class="dd-prefix">Test cycle</span>', title: 'Test cycle', disabled: !tab,
+      dropdown({ bind: 'au:' + prefix + ':cycle', id: 'au_' + prefix + '_cycle', cls: 'top-dd', value: val('au:' + prefix + ':cycle', ''), prefix: '<span class="dd-prefix">Test cycle</span>', title: 'Test cycle', disabled: !tab || !tab.cycles.length,
         options: tab ? tab.cycles.map(function (c) { return { value: 'c:' + c, label: cycleText(c) }; }) : [] }) +
-      '</div>' + (prefix === 'mv' ? '' : '<span class="small muted">' + auAttachNote(S.auto.data.keep) + '</span>') + '</div>';
+      '</div>' +
+      // a suite with no test cycle takes no results until one is started
+      (tab && !tab.cycles.length ? '<div class="note warn"><b>' + esc(TR.tabLabel(tab.name)) + '</b> has no test cycle. ' + (isOwner() ? 'Add one in Setup › Workbook, then come back.' : 'Ask Admin to add one.') + '</div>' : '') +
+      (prefix === 'mv' ? '' : '<span class="small muted">' + auAttachNote(S.auto.data.keep) + '</span>') + '</div>';
   }
   function auAttachNote(keep) {
     return 'Only people who can open this workbook can see the results. Test Run keeps the last ' + (keep === 1 ? 'run' : keep + ' runs') + ' for each test suite and cycle.';
@@ -3648,27 +3655,39 @@
   }
 
   /** Setup for one test case tab: the current cycle, and starting a new one. */
+  /** A suite card's Test cycles: a chip per cycle (✎ renames, × removes, its only one too), and Start new cycle. */
   function cycleSetup(t, ti) {
-    var saved = (S.cfg && S.cfg.tabs && S.cfg.tabs[t.name]) || {};
     var headers = (t.top && t.top[t.headerRow - 1]) || [];
     var cycles = headers.filter(isStatusHeader);
-    // An earlier cycle can be removed (×) to keep the workbook and the reports tidy; the last one stays.
-    var canRemove = t.saved && cycles.length > 1 && !S.readOnly;
-    var canRename = t.saved && !S.readOnly;
+    var canEdit = t.saved && !S.readOnly;
     var editing = S.form.cycRen && S.form.cycRen.tab === t.name ? S.form.cycRen.header : null;
-    var h = '<div class="subsection"><h3>Test cycles</h3><p class="small muted">A cycle is a pair of columns: <i>Test Status / name</i> and <i>Comment / name</i>. Earlier cycles stay, so you can compare' + (canRemove ? ', until you remove one with <b>×</b>' : '') + '.</p>' +
-      '<div class="small cycle-chips">Status columns: ' + (cycles.length ? cycles.map(function (x) {
+    var h = '<div class="suite-part"><div class="part-title">Test cycles ' + infoTip('cyTip' + ti, 'Test cycles',
+      'A cycle is a pair of columns in the tab: Test Status / name and Comment / name. Earlier cycles stay, so you can compare, until you remove one with ×. ' +
+      'A suite can also have no cycle: it stays as it is, and Run shows no test cases for it. A new cycle adds its two columns next to the latest one, with its dropdown and formatting.') + '</div>';
+    if (!t.saved) return h + '<p class="note info fit">Save the setup first, with <b>Save</b> at the bottom of the page. Then you can start test cycles here.</p></div>';
+    if (cycles.length) {
+      h += '<div class="cycle-list">' + cycles.map(function (x) {
         var name = String(x).replace(/\s+/g, ' ').trim();
+        var label = cycleName(name) || name;
         if (editing === name) {
-          return '<span class="cycle-edit"><label class="sr" for="cycRename">New name for ' + esc(name) + '</label><input id="cycRename" data-bind="cycRen:label" value="' + esc(val('cycRen:label', cycleName(name))) + '" size="14" autocomplete="off">' +
+          return '<span class="cycle-edit"><label class="sr" for="cycRename">New name for ' + esc(label) + '</label><input id="cycRename" data-bind="cycRen:label" value="' + esc(val('cycRen:label', cycleName(name))) + '" size="14" autocomplete="off">' +
             '<button class="primary" data-action="cycle-rename-save">Save</button><button class="ghost" data-action="cycle-rename-cancel">Cancel</button></span>';
         }
-        return '<span class="pill outline cycle-chip">' + esc(name) +
-          (canRename ? '<button class="chip-edit" data-action="cycle-rename" data-tab="' + esc(t.name) + '" data-header="' + esc(name) + '" aria-label="Rename the cycle ' + esc(name) + '" title="Rename this cycle">✎</button>' : '') + (canRemove ? '<button class="chip-x" data-action="cycle-remove" data-tab="' + esc(t.name) + '" data-header="' + esc(name) + '" aria-label="Remove the cycle ' + esc(name) + '" title="Remove this cycle and its results">×</button>' : '') + '</span>';
-      }).join(' ') : '<span class="faint">none yet</span>') + '</div>';
-    if (!t.saved) return h + '<p class="note info fit">Save the setup first, with <b>Save</b> at the bottom of the page. Then you can start test cycles here.</p></div>';
-    h += '<div class="row"><label class="sr" for="newCycle' + ti + '">New cycle name</label><input id="newCycle' + ti + '" data-bind="newCycle:' + ti + '" placeholder="New cycle, e.g. v2.20.1" value="' + esc(val('newCycle:' + ti)) + '">' +
-      '<button data-action="start-cycle" data-tab="' + esc(t.name) + '" data-index="' + ti + '">Start new cycle</button><span class="small faint">Adds the two columns next to the latest cycle, with its dropdown and formatting.</span></div>';
+        var comment = headers.filter(function (y) {
+          var m = /^comments?(?:\s*[\/|:\-–]\s*(.+))?$/i.exec(String(y == null ? '' : y).replace(/\s+/g, ' ').trim());
+          return m && (m[1] || '').trim().toLowerCase() === cycleName(name).toLowerCase();
+        })[0];
+        return '<span class="pill outline cycle-chip" title="' + esc('Columns: ' + name + (comment ? ' and ' + String(comment).replace(/\s+/g, ' ').trim() : '')) + '">' + esc(label) +
+          (canEdit ? '<button class="chip-edit" data-action="cycle-rename" data-tab="' + esc(t.name) + '" data-header="' + esc(name) + '" aria-label="Rename the cycle ' + esc(label) + '" title="Rename this cycle">✎</button>' +
+            '<button class="chip-x" data-action="cycle-remove" data-tab="' + esc(t.name) + '" data-header="' + esc(name) + '" aria-label="Remove the cycle ' + esc(label) + '" title="Remove this cycle and its results">×</button>' : '') + '</span>';
+      }).join('') + '</div>';
+    } else {
+      h += '<p class="small muted">No test cycle. The suite stays as it is, and Run shows no test cases for it until you start one.</p>';
+    }
+    if (canEdit) {
+      h += '<div class="new-cycle"><label class="sr" for="newCycle' + ti + '">New cycle name</label><input id="newCycle' + ti + '" data-bind="newCycle:' + ti + '" placeholder="New cycle, e.g. v2.20.1" value="' + esc(val('newCycle:' + ti)) + '" autocomplete="off">' +
+        '<button data-action="start-cycle" data-tab="' + esc(t.name) + '" data-index="' + ti + '">Start new cycle</button></div>';
+    }
     return h + '</div>';
   }
 
@@ -3900,54 +3919,193 @@
   }
 
   /** Each tab of the workbook: what it holds, its test cycles first, then its columns (set once, folded away). */
+  var BOOK_HINT = 'Its file in the sheets folder is renamed too. Everyone who has it open moves to the new name.';
+  var TAB_HINT = 'The Excel tab is renamed too. Excel allows 31 characters.';
+
+  /** Is the name being edited this one? what: 'book', or 'tab' with the tab's name. */
+  function renOpen(what, tab) { var r = S.form.ren; return !!r && r.what === what && (what === 'book' || r.tab === tab); }
+  function closeRen() { delete S.form.ren; delete S.form['ren:val']; delete S.form.renErr; }
+  function renPencil(what, tab, label) {
+    return '<button class="path-edit" data-action="ren-open" data-what="' + what + '"' + (tab != null ? ' data-tab="' + esc(tab) + '"' : '') + ' aria-label="' + esc(label) + '" title="' + esc(label) + '">✎</button>';
+  }
+  /** The name as a field, in place: Save / Cancel, Enter / Escape; what goes wrong shows under it. */
+  function renameBox(what, t) {
+    var v = String(val('ren:val', what === 'book' ? bookTitle(book()) : t.name));
+    var err = S.form.renErr || '';
+    return '<div class="rename-box"><div class="row"><label class="sr" for="renameIn">' + (what === 'book' ? 'New name for the workbook' : 'New name for the test suite ' + esc(t.name)) + '</label>' +
+      '<input id="renameIn" value="' + esc(v) + '" autocomplete="off" maxlength="' + (what === 'book' ? 120 : 31) + '" aria-describedby="renameMsg"' + (err ? ' aria-invalid="true"' : '') + '>' +
+      (what === 'book' ? '<span class="suffix">.xlsx</span>' : '<span class="n31' + (v.length > 31 ? ' over' : '') + '" id="n31">' + v.length + ' / 31</span>') +
+      '<button class="primary" data-action="ren-save">Save</button><button class="ghost" data-action="ren-cancel">Cancel</button></div>' +
+      (err ? '<span class="bad-text" id="renameMsg" role="alert">' + esc(err) + '</span>' : '<span class="hint" id="renameMsg">' + (what === 'book' ? BOOK_HINT : TAB_HINT) + '</span>') + '</div>';
+  }
+  /** Use as: a test suite, or not used. Changes wait for Save at the bottom. */
+  function useAs(t, ti, dis) {
+    return '<span class="use-as"><label for="role' + ti + '">Use as</label><select id="role' + ti + '" data-setup-tab="' + ti + '" data-key="role"' + dis + '>' +
+      opt('manual', 'Test suite (manual cases)', t.role === 'manual') + opt('ignore', 'Not used', t.role !== 'manual') + '</select></span>';
+  }
+
+  /** Setup › Workbook: the workbook (its name, Import), its test suites, then its tabs that aren't used. */
   function setupWorkbook() {
     var d = setupDraft();
     var dis = S.readOnly ? ' disabled' : '';
+    var canRename = isOwner() && !S.readOnly;
+    var suites = [], others = [];
+    d.tabs.forEach(function (t, ti) { (t.role === 'manual' ? suites : others).push(ti); });
     var h = '';
-    // Adding workbooks lives here for now (it was at the top right).
-    if (isOwner()) h += '<section class="section card card-pad"><div class="row"><div class="grow"><h2>Workbooks</h2><p class="small muted">Add one or more <b>.xlsx</b> workbooks, for example one per environment. Switch between them with <b>Workbook</b> at the top right.</p></div>' +
-      '<button data-action="import" title="Add one or more .xlsx workbooks"' + dis + '><span aria-hidden="true">⤒</span> Import</button></div></section>';
-    if (!S.cfg) h += '<div class="banner section"><div><b>Welcome.</b> Check how each tab of <b>' + esc(S.boot.sheetName) + '</b> was read (open <b>Columns</b> on a tab to see), then <b>Save</b> at the bottom.</div></div>';
-    d.tabs.forEach(function (t, ti) {
-      var headers = (t.top && t.top[t.headerRow - 1]) || [];
-      h += '<section class="section card card-pad stack"><div class="row"><h2 title="' + esc(t.name) + '">' + esc(TR.tabLabel(t.name)) + '</h2><span class="small muted">' + t.rows + ' rows</span>' +
-        '<span class="grow"></span>' +
-        '<label for="role' + ti + '" class="sr">Role</label><select id="role' + ti + '" data-setup-tab="' + ti + '" data-key="role"' + dis + '>' +
-        opt('manual', 'Test suite (manual cases)', t.role === 'manual') + opt('ignore', 'Ignore', t.role === 'ignore') + '</select></div>';
-      if (t.role === 'ignore') { h += '<p class="small faint">Not used by the console.</p></section>'; return; }
-      h += cycleSetup(t, ti);
-      var mapped = S.boot.fields.filter(function (f) { return t.columns[f]; }).length;
-      // Folded by default, a new workbook too; a tab whose columns weren't read well opens by itself and says why
-      var problem = !headers.length ? 'No headers in row ' + t.headerRow : !t.columns.scenario ? 'No Scenario column' : '';
-      var openCols = val('colsOpen:' + ti, !!problem);
-      h += '<details class="columns"' + (openCols ? ' open' : '') + ' data-cols="' + ti + '"><summary><b>Columns</b> <span class="small muted">' + mapped + ' of ' + S.boot.fields.length + ' fields found · header row ' + esc(t.headerRow) + '</span>' +
-        (problem ? ' <span class="pill other">– ' + esc(problem) + '</span>' : '') + '</summary><div class="stack" style="margin-top:10px">';
-      h += '<div class="row"><label for="hr' + ti + '">Header row</label><input id="hr' + ti + '" type="text" inputmode="numeric" size="3" data-setup-tab="' + ti + '" data-key="headerRow" value="' + esc(t.headerRow) + '"' + dis + '>' +
-        '<button class="ghost" data-action="redetect" data-index="' + ti + '"' + dis + '>Detect columns again</button></div>';
-      if (!headers.length) h += '<div class="note">No headers in row ' + esc(t.headerRow) + '.</div>';
-      h += '<div class="table-wrap"><table><thead><tr><th>Console field</th><th>Column in this tab</th></tr></thead><tbody>';
-      S.boot.fields.forEach(function (f) {
-        var chosen = t.columns[f] || '';
-        h += '<tr><td>' + esc(S.boot.labels[f]) + '</td><td><select aria-label="' + esc(S.boot.labels[f]) + ' column" data-setup-tab="' + ti + '" data-key="col" data-field="' + f + '"' + dis + '><option value="">— not in this tab —</option>' +
-          headers.filter(function (x) { return String(x).trim(); }).map(function (x) { return opt(x, x, x === chosen); }).join('') + '</select></td></tr>';
-      });
-      h += '</tbody></table></div>';
-      if (t.saved) {
-        var missing = ['testedBy', 'testedOn'].filter(function (f) { return !t.columns[f]; });
-        var adds = [];
-        if (missing.length) adds.push('<button data-action="add-cols" data-tab="' + esc(t.name) + '" data-fields="testedBy,testedOn"' + dis + '>Add Tested by + Tested on columns</button>');
-        if (!t.columns.linkedIssue) adds.push('<button data-action="add-cols" data-tab="' + esc(t.name) + '" data-fields="linkedIssue"' + dis + '>Add Linked issue column</button>');
-        if (adds.length) h += '<div class="row"><span class="small muted">Optional columns, added at the right of the table:</span>' + adds.join('') + '</div>';
-      }
-      h += '</div></details></section>';
+    if (!S.cfg) h += '<div class="banner section"><div><b>Welcome.</b> Check how each tab of <b>' + esc(S.boot.sheetName) + '</b> was read (open <b>Columns</b> on a test suite to see), then <b>Save</b> at the bottom.</div></div>';
+    // 1 · the workbook: its name is the card's title
+    h += '<section class="section card card-pad wb-card"><div class="row"><span class="eyebrow grow">Workbook</span>' +
+      (isOwner() ? '<button data-action="import" title="Add another .xlsx workbook, for example one per environment"' + dis + '><span aria-hidden="true">⤒</span> Import workbook</button>' : '') + '</div>' +
+      (renOpen('book') ? '<div style="margin-top:6px">' + renameBox('book') + '</div>'
+        : '<div class="tab-head" style="margin-top:2px"><h2 class="wb-name">' + esc(bookTitle(book())) + '</h2>' + (canRename ? renPencil('book', null, 'Rename this workbook') : '') + '</div>') +
+      '<p class="small muted meta">' + plural(d.tabs.length, 'tab') + ': ' + plural(suites.length, 'test suite') + (others.length ? ', ' + others.length + ' not used' : '') +
+      '. Switch workbooks with <b>Workbook</b> at the top right.</p></section>';
+    // 2 · its test suites
+    h += '<div class="sec-head"><h2>Test suites <span class="count">' + suites.length + '</span></h2><p class="small muted">The tabs with test cases. Each shows in Run with its own test cycles.</p></div>';
+    if (!suites.length) h += '<p class="note info fit">No tab is a test suite yet. Choose <b>Test suite (manual cases)</b> in <b>Use as</b> for a tab with test cases.</p>';
+    suites.forEach(function (ti) { h += suiteCard(d.tabs[ti], ti, dis, canRename); });
+    // 3 · the tabs that aren't test suites, out of the way
+    if (others.length) {
+      h += '<div class="sec-head"><h2>Other tabs <span class="count">' + others.length + '</span></h2><p class="small muted">Not used by Test Run. Use one as a test suite if it has test cases.</p></div>' +
+        '<section class="card other-tabs">' + others.map(function (ti) {
+          var t = d.tabs[ti];
+          return '<div class="other-row"><span class="nm" title="' + esc(t.name) + '">' + esc(TR.tabLabel(t.name)) + '</span><span class="small muted grow">' + plural(t.rows, 'row') + ' · tab ' + (ti + 1) + ' in Excel</span>' + useAs(t, ti, dis) + '</div>';
+        }).join('') + '</section>';
+    }
+    var moved = S.cfg && d.tabs.some(function (t) {
+      var b = S.boot.tabs.filter(function (x) { return x.name === t.name; })[0];
+      return b && b.saved && b.saved.role !== t.role;
     });
+    if (moved) h += '<p class="note info fit draft-note">Save at the bottom to keep what you changed in <b>Use as</b>.</p>';
     // A bar that stays at the bottom of the window, so Save is in reach however many tabs the workbook has.
     // All on the right: what is unsaved, then Delete (it asks first: it cannot be undone), Cancel and Save.
     h += '<div class="setup-bar" role="group" aria-label="Workbook setup actions"><span class="grow"></span>' +
-      (S.cfg ? '' : '<span class="small muted bar-note">Not saved yet. Save to start test cycles.</span>') +
-      '<button class="danger-outline" data-action="book-delete" title="Delete ' + esc(book().replace(/\.xlsx$/i, '')) + ' for everyone, with its setup, findings and known issues (asks first)">Delete</button>' +
+      (!S.cfg ? '<span class="small muted bar-note">Not saved yet. Save to start test cycles.</span>' : moved ? '<span class="small muted bar-note">Not saved yet.</span>' : '') +
+      '<button class="danger-outline" data-action="book-delete" title="Delete ' + esc(bookTitle(book())) + ' for everyone, with its setup, findings and known issues (asks first)">Delete</button>' +
       (S.cfg ? '<button class="ghost" data-action="view" data-view="run">Cancel</button>' : '') + '<button class="primary" data-action="save-setup"' + dis + '>Save</button></div>';
     return h;
+  }
+
+  /** A test suite's card: its name (✎ renames it), Use as, its test cycles, and its columns (folded). */
+  function suiteCard(t, ti, dis, canRename) {
+    var headers = (t.top && t.top[t.headerRow - 1]) || [];
+    var renaming = renOpen('tab', t.name);
+    var h = '<section class="card card-pad suite-card"><div class="suite-top"><div class="grow">' +
+      (renaming ? renameBox('tab', t)
+        : '<div class="tab-head"><h2 title="' + esc(t.name) + '">' + esc(TR.tabLabel(t.name)) + '</h2>' + (canRename ? renPencil('tab', t.name, 'Rename this test suite') : '') + '</div>' +
+          '<div class="small muted">' + plural(t.rows, 'row') + ' · tab ' + (ti + 1) + ' in Excel</div>') + '</div>' +
+      (renaming ? '' : useAs(t, ti, dis)) + '</div>';
+    h += cycleSetup(t, ti);
+    var mapped = S.boot.fields.filter(function (f) { return t.columns[f]; }).length;
+    // Folded by default, a new workbook too; a tab whose columns weren't read well opens by itself and says why
+    var problem = !headers.length ? 'No headers in row ' + t.headerRow : !t.columns.scenario ? 'No Scenario column' : '';
+    var openCols = val('colsOpen:' + ti, !!problem);
+    h += '<details class="suite-part columns"' + (openCols ? ' open' : '') + ' data-cols="' + ti + '"><summary><b>Columns</b> <span class="small muted">' + mapped + ' of ' + S.boot.fields.length + ' fields found · header row ' + esc(t.headerRow) + '</span>' +
+      (problem ? ' <span class="pill other">– ' + esc(problem) + '</span>' : '') + '</summary><div class="stack" style="margin-top:10px">';
+    h += '<div class="row"><label for="hr' + ti + '">Header row</label><input id="hr' + ti + '" type="text" inputmode="numeric" size="3" data-setup-tab="' + ti + '" data-key="headerRow" value="' + esc(t.headerRow) + '"' + dis + '>' +
+      '<button class="ghost" data-action="redetect" data-index="' + ti + '"' + dis + '>Detect columns again</button></div>';
+    if (!headers.length) h += '<div class="note">No headers in row ' + esc(t.headerRow) + '.</div>';
+    h += '<div class="table-wrap"><table><thead><tr><th>Console field</th><th>Column in this tab</th></tr></thead><tbody>';
+    S.boot.fields.forEach(function (f) {
+      var chosen = t.columns[f] || '';
+      h += '<tr><td>' + esc(S.boot.labels[f]) + '</td><td><select aria-label="' + esc(S.boot.labels[f]) + ' column" data-setup-tab="' + ti + '" data-key="col" data-field="' + f + '"' + dis + '><option value="">— not in this tab —</option>' +
+        headers.filter(function (x) { return String(x).trim(); }).map(function (x) { return opt(x, x, x === chosen); }).join('') + '</select></td></tr>';
+    });
+    h += '</tbody></table></div>';
+    if (t.saved) {
+      var missing = ['testedBy', 'testedOn'].filter(function (f) { return !t.columns[f]; });
+      var adds = [];
+      if (missing.length) adds.push('<button data-action="add-cols" data-tab="' + esc(t.name) + '" data-fields="testedBy,testedOn"' + dis + '>Add Tested by + Tested on columns</button>');
+      if (!t.columns.linkedIssue) adds.push('<button data-action="add-cols" data-tab="' + esc(t.name) + '" data-fields="linkedIssue"' + dis + '>Add Linked issue column</button>');
+      if (adds.length) h += '<div class="row"><span class="small muted">Optional columns, added at the right of the table:</span>' + adds.join('') + '</div>';
+    }
+    return h + '</div></details></section>';
+  }
+
+  /** Save the name in the field: the workbook's (its file) or a test suite's (its Excel tab). */
+  function saveRename() {
+    var r = S.form.ren;
+    if (!r || S.renSaving) return;
+    var inp = $('renameIn');
+    var v = String(inp ? inp.value : val('ren:val', '')).trim();
+    if (r.what === 'book') {
+      if (v === bookTitle(book())) { closeRen(); render(); return; }
+      S.renSaving = true;
+      TR.http('POST', '/api/books/rename', { from: book(), to: v }).then(function (x) {
+        S.renSaving = false;
+        if (!x.ok) { S.form.renErr = x.error || 'The workbook could not be renamed.'; render(); focusRename(); return; }
+        afterBookRename(x);
+      });
+      return;
+    }
+    if (v === r.tab) { closeRen(); render(); return; }
+    S.renSaving = true;
+    queueWrite(function () { return api('api_renameTab', r.tab, v); }).then(function (x) {
+      S.renSaving = false;
+      if (!x.ok) { S.form.renErr = x.error || 'The test suite could not be renamed.'; render(); focusRename(); return; }
+      afterTabRename(x);
+    });
+  }
+  function focusRename() { var i = $('renameIn'); if (i) i.focus(); }
+
+  /** A name in the address (?book=…, ?tab=…) follows a rename, so a refresh opens the same thing. */
+  function renameInAddress(key, from, to) {
+    if (PARAMS[key] === from) PARAMS[key] = to;
+    try {
+      var u = new URL(window.location.href);
+      if (u.searchParams.get(key) !== from) return;
+      u.searchParams.set(key, to);
+      window.history.replaceState(null, '', u.pathname + u.search + u.hash);
+    } catch (e) { /* the address stays as it is */ }
+  }
+
+  /** After a rename: read the workbook again, keeping what Setup has not saved yet (under the new names). */
+  function rebootKeepingDraft(draft) {
+    S.suites = {};
+    S.keep = {};
+    S.summary = null;
+    if (S.auto.data) auLoad();
+    api('api_bootstrap').then(function (b) {
+      if (!b.ok) { toast(b.error, 'bad'); return; }
+      S.boot = b;
+      S.cfg = b.config;
+      S.setup = null;
+      if (draft) {
+        draft.tabs.forEach(function (t) {
+          var bt = b.tabs.filter(function (y) { return y.name === t.name; })[0];
+          if (bt) { t.top = bt.top; t.rows = bt.rows; t.saved = !!bt.saved; }
+        });
+        if (draft.tabs.every(function (t) { return b.tabs.some(function (y) { return y.name === t.name; }); })) S.setup = draft;
+      }
+      var tabs = runTabs();
+      if (!tabs.some(function (t) { return t.name === S.tab; })) S.tab = tabs[0] ? tabs[0].name : null;
+      if (S.tab) loadTab(cycleLabel()); else render();
+    });
+  }
+
+  function afterBookRename(x) {
+    var from = x.renamed.from, to = x.renamed.to;
+    closeRen();
+    S.app = x;
+    TR.state.book = to;
+    TR.store.set('book', to);
+    var tab = TR.store.get('tab:' + from);
+    if (tab) TR.store.set('tab:' + to, tab);
+    renameInAddress('book', from, to);
+    toast('Renamed the workbook to “' + bookTitle(to) + '”.');
+    rebootKeepingDraft(S.setup);
+  }
+
+  function afterTabRename(x) {
+    var from = x.from, to = x.to;
+    closeRen();
+    var draft = S.setup;
+    if (draft) draft.tabs.forEach(function (t) { if (t.name === from) t.name = to; });
+    if (S.tab === from) { S.tab = to; S.model = null; }
+    if (TR.store.get('tab:' + book()) === from) TR.store.set('tab:' + book(), to);
+    renameInAddress('tab', from, to);
+    toast('Renamed the test suite “' + from + '” to “' + to + '”.');
+    rebootKeepingDraft(draft);
   }
 
   /**
@@ -3987,11 +4145,10 @@
 
   /** Asks before removing a test cycle: its two columns and their results leave the workbook. */
   function removeCycleModal(tab, header) {
-    openModal('<h2>Remove the cycle “' + esc(header) + '”?</h2>' +
+    openModal('<h2>Remove the cycle “' + esc(cycleName(header) || header) + '”?</h2>' +
       '<p class="banner bad" style="margin-top:10px"><b>This cannot be undone.</b></p>' +
-      '<ul class="modal-list"><li>Its status and comment columns are deleted from <b>' + esc(tab) + '</b> in the workbook, with every result and comment in them.</li>' +
-      '<li>It leaves the Test cycle list, Summary and the downloads; the published reports drop it at the next publish.</li>' +
-      '<li>Today’s copy of the workbook in <span class="mono">sheets/.testrun/backups/</span> still has it.</li></ul>' +
+      '<ul class="modal-list"><li>Its status and comment columns are deleted from <b>' + esc(TR.tabLabel(tab)) + '</b> in the workbook, with every result and comment in them.</li>' +
+      '<li>It leaves the Test cycle list, Summary and the downloads; the published reports drop it at the next publish.</li></ul>' +
       '<div class="modal-actions"><button data-action="modal-close">Cancel</button>' +
       '<button class="danger-fill" data-action="cycle-remove-confirm" data-tab="' + esc(tab) + '" data-header="' + esc(header) + '">Remove cycle</button></div>', 'confirm');
   }
@@ -4319,7 +4476,7 @@
         if (!r.ok) { writeError(r); return; }
         delete S.form[key];
         S.keep = {};
-        toast('Cycle ' + label + ' started in ' + tab + '.');
+        toast('Started the test cycle “' + label + '” in ' + tab + '.');
         if (tab === S.tab) S.model = null;
         refreshBoot(false, tab === S.tab ? label : null);
       });
@@ -4561,6 +4718,16 @@
       if (i) { i.focus(); i.select(); }
     },
     'cycle-rename-save': function () { renameCycle(); },
+    'ren-open': function (el) {
+      var what = el.getAttribute('data-what');
+      closeRen();
+      S.form.ren = what === 'book' ? { what: 'book' } : { what: 'tab', tab: el.getAttribute('data-tab') };
+      render();
+      var i = $('renameIn');
+      if (i) { i.focus(); i.select(); }
+    },
+    'ren-save': function () { saveRename(); },
+    'ren-cancel': function () { closeRen(); render(); },
     'cycle-rename-cancel': function () { delete S.form.cycRen; delete S.form['cycRen:label']; render(); },
     'cycle-remove-confirm': function (el) {
       var tab = el.getAttribute('data-tab');
@@ -4570,7 +4737,7 @@
         el.disabled = false;
         if (!r.ok) { closeModal(); writeError(r); return; }
         closeModal();
-        toast('Removed the cycle ' + header + ' from ' + tab + '.');
+        toast('Removed the test cycle “' + (r.removed || header) + '” from ' + TR.tabLabel(tab) + '.' + (r.cycles && !r.cycles.length ? ' It has no test cycle now.' : ''));
         S.keep = {};
         S.summary = null;
         if (tab === S.tab) S.model = null;
@@ -5376,6 +5543,7 @@
       S.app = a;
       TR.state.book = name;
       TR.store.set('book', name);
+      closeRen();
       S.addHere = null;
       S.suites = {};
       S.selected = null;
@@ -5530,6 +5698,14 @@
     var el = e.target;
     if (el.id === 'search') { S.filters.search = el.value; S.keep = {}; render(); return; }
     if (el.id === 'auQ') { S.auto.q = el.value; render(); return; }
+    if (el.id === 'renameIn') {
+      // the count follows the typing; a message under the field goes once the name changes
+      S.form['ren:val'] = el.value;
+      if (S.form.renErr) { delete S.form.renErr; render(); return; }
+      var n31 = $('n31');
+      if (n31) { n31.textContent = el.value.length + ' / 31'; n31.classList.toggle('over', el.value.length > 31); }
+      return;
+    }
     if (el.hasAttribute('data-dd-q')) { S.ddQ = el.value; render(); return; }
     if (el.hasAttribute('data-bind') && el.type !== 'checkbox') S.form[el.getAttribute('data-bind')] = el.value;
     if (el.hasAttribute('data-live')) { render(); return; }
@@ -5564,6 +5740,8 @@
     var t = e.target && e.target.matches ? e.target : document.body;
     if (t.matches('input, textarea, select')) {
       if (t.id === 'cycRename' && e.key === 'Enter') { e.preventDefault(); renameCycle(); return; }
+      if (t.id === 'renameIn' && e.key === 'Enter') { e.preventDefault(); saveRename(); return; }
+      if (t.id === 'renameIn' && e.key === 'Escape') { closeRen(); render(); return; }
       if (t.id === 'inviteLink' && e.key === 'Enter') { e.preventDefault(); ACTIONS['use-invite'](); return; }
       if (t.id === 'cycRename' && e.key === 'Escape') { delete S.form.cycRen; delete S.form['cycRen:label']; render(); return; }
       // a section's name, edited as text beside its bar

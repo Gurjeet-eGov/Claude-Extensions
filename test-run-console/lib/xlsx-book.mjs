@@ -483,6 +483,16 @@ class XSheet {
     this.ws = ws;
   }
   getName() { return this.ws.name; }
+  /** Rename the tab. Formulas, dropdown lists, conditional formats and named ranges that point at it follow. */
+  setName(name) {
+    const from = this.ws.name;
+    if (name === from) return this;
+    this.book.markDirty();
+    // ExcelJS refuses a name another tab has, ignoring case, and counts this tab too
+    if (from.toLowerCase() === name.toLowerCase()) this.ws._name = name; else this.ws.name = name;
+    this.book.renameRefs(from, name);
+    return this;
+  }
   getSheetId() { return this.ws.id; }
   getLastRow() {
     let last = 0;
@@ -689,11 +699,50 @@ export class XBook {
     return this.wrap(this.wb.addWorksheet(name));
   }
 
+  /**
+   * After a tab is renamed: every reference to it by name ('Old name'!A1, or Old!A1 without quotes; Excel
+   * ignores case) in cell formulas, dropdown lists, conditional formats and named ranges, written with the
+   * new name, quoted. Text in quotes inside a formula is left alone.
+   */
+  renameRefs(from, to) {
+    const reEsc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const bare = /^[A-Za-z_][A-Za-z0-9_.]*$/.test(from) ? new RegExp(`(^|[^A-Za-z0-9_.])${reEsc(from)}!`, 'gi') : null;
+    const next = `'${to.replace(/'/g, "''")}'!`;
+    // A formula in parts: "text" (left alone), 'quoted sheet'! (replaced when it names this tab), and the rest
+    // (where an unquoted Old! is replaced).
+    const fix = (f) => (typeof f !== 'string' || !f ? f : f.split(/("(?:[^"]|"")*"|'(?:[^']|'')*'!)/).map((part, i) => {
+      if (!(i % 2)) return bare ? part.replace(bare, (m, pre) => pre + next) : part;
+      if (part[0] === '"') return part;
+      return part.slice(1, -2).replace(/''/g, "'").toLowerCase() === from.toLowerCase() ? next : part;
+    }).join(''));
+    for (const ws of this.wb.worksheets) {
+      ws.eachRow({ includeEmpty: false }, (row) => {
+        row.eachCell({ includeEmpty: false }, (cell) => {
+          const v = cell.value;
+          if (v && typeof v === 'object' && typeof v.formula === 'string') {
+            const f = fix(v.formula);
+            if (f !== v.formula) cell.value = { ...v, formula: f };
+          }
+        });
+      });
+      const dv = ws.dataValidations && ws.dataValidations.model;
+      for (const v of Object.values(dv || {})) if (v && Array.isArray(v.formulae)) v.formulae = v.formulae.map(fix);
+      for (const cf of ws.conditionalFormattings || []) {
+        for (const rule of (cf && cf.rules) || []) if (Array.isArray(rule.formulae)) rule.formulae = rule.formulae.map(fix);
+      }
+    }
+    const names = this.wb.definedNames;
+    if (names) {
+      const model = names.model;
+      if (model.some((n) => n.ranges.some((r) => fix(r) !== r))) names.model = model.map((n) => ({ ...n, ranges: n.ranges.map(fix) }));
+    }
+  }
+
   /** Display values of a range formula like 'Lists'!$A$1:$A$3 (for range-based dropdowns). */
   resolveRange(formula) {
     const m = /^(?:'?(.+?)'?!)?(\$?[A-Za-z]+\$?\d+)(?::(\$?[A-Za-z]+\$?\d+))?$/.exec(String(formula || '').trim());
     if (!m) return [];
-    const sheet = m[1] ? this.getSheetByName(m[1]) : null;
+    const sheet = m[1] ? this.getSheetByName(m[1].replace(/''/g, "'")) : null;
     if (!sheet) return [];
     const a = parseCell(m[2]);
     const b = m[3] ? parseCell(m[3]) : a;

@@ -314,6 +314,9 @@ button.danger-fill { background: var(--fail-fill); border-color: var(--fail-fill
 button.danger-fill:hover { background: var(--fail-fill); filter: brightness(.92); }
 .empty { text-align: center; padding: 40px 20px; color: var(--muted); }
 .empty h3 { color: var(--text); margin-bottom: 6px; }
+/* A test suite with no test cycle: the message in the middle of Run and Summary, in place of its test cases */
+.empty.no-cycle { min-height: 48vh; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 4px; }
+.empty.no-cycle p { max-width: 460px; }
 
 /* Lists and tables */
 table { border-collapse: collapse; width: 100%; }
@@ -506,6 +509,41 @@ details.how li { margin: 2px 0; }
 .rail-note { line-height: 1.5; }
 details.columns { border-top: 1px solid var(--border); padding-top: 10px; }
 details.columns > summary { cursor: pointer; }
+/* Setup › Workbook: the workbook (its name as the title), its test suites, then its other tabs */
+.eyebrow { font-size: 11.5px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); font-weight: 700; }
+.wb-card .wb-name { font-size: 19px; overflow-wrap: anywhere; }
+.wb-card .meta { margin-top: 4px; }
+.sec-head { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; margin: 26px 2px 10px; }
+.sec-head h2 { display: inline-flex; align-items: center; gap: 8px; font-size: 16px; }
+.sec-head p { margin: 0; }
+.suite-card + .suite-card { margin-top: 12px; }
+.suite-top { display: flex; align-items: flex-start; gap: 12px; }
+.suite-top .grow { min-width: 0; }
+.use-as { display: inline-flex; align-items: center; gap: 8px; flex: none; }
+.use-as label { font-size: 12.5px; color: var(--muted); }
+.suite-part { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--border); }
+details.suite-part.columns { padding-top: 12px; }
+.part-title { display: flex; align-items: center; gap: 6px; margin-bottom: 8px; font-weight: 650; font-size: 13.5px; }
+.cycle-list { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.new-cycle { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+.new-cycle input { width: 220px; max-width: 100%; }
+.other-row { display: flex; align-items: center; gap: 12px; padding: 10px 16px; }
+.other-row + .other-row { border-top: 1px solid var(--border); }
+.other-row .nm { font-weight: 600; overflow-wrap: anywhere; }
+.draft-note { margin-top: 10px; }
+/* A name renamed in place (DESIGN.md › Renaming in place): the workbook's, a test suite's */
+.tab-head { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; min-width: 0; }
+.tab-head h2 { overflow-wrap: anywhere; }
+.rename-box { display: flex; flex-direction: column; gap: 4px; flex: 1 1 auto; min-width: 0; }
+.rename-box .row { gap: 8px; flex-wrap: wrap; }
+.rename-box input { width: 380px; max-width: 100%; }
+.rename-box .suffix, .rename-box .n31 { font-size: 12.5px; color: var(--muted); }
+.rename-box .n31.over { color: var(--fail); }
+.rename-box .hint { font-size: 12.5px; color: var(--faint); }
+.rename-box .bad-text { font-size: 12.5px; }
+@media (max-width: 640px) {
+  .suite-top, .other-row { flex-wrap: wrap; }
+}
 
 /* Screens with a filter column on the left (Run, Known issues, Findings, Setup) */
 main.wide { max-width: 1720px; }

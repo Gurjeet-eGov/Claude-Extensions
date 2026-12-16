@@ -74,9 +74,9 @@ test('Automation with GitHub Actions in a browser', { skip: !chromium && 'Playwr
       await page.locator('#au_gh_run > .grow', { hasText: '#211' }).waitFor();
       await page.locator('.results-to', { hasText: 'Results go to CMS Sign Off (sample), the workbook open at the top right.' }).waitFor();
       assert.equal(await page.locator('#au_im_book').count(), 0);
-      await page.locator('#au_im_cycle > .grow', { hasText: 'Cycle v2.12' }).waitFor();
+      await page.locator('#au_im_cycle > .grow', { hasText: 'v2.12' }).waitFor();
       await page.getByRole('button', { name: 'Import Results', exact: true }).click();
-      await toast('Imported 5 tests from run #211 into CMS 2.20.1 › Cycle v2.12.');
+      await toast('Imported 5 tests from run #211 into CMS 2.20.1 › v2.12.');
       await page.locator('.auto-head', { hasText: 'workflow Integration tests' }).waitFor();
       const actions = (await page.locator('.auto-head .row button').allTextContents()).map((x) => x.trim());
       assert.deepEqual(actions, ['✎ Edit', '⤒ Import Results', '▶ Run'], '▶ Run is the primary one, with no …');
@@ -106,7 +106,7 @@ test('Automation with GitHub Actions in a browser', { skip: !chromium && 'Playwr
       assert.equal(await page.locator('#au_in_scope > .grow').textContent(), 'api');
       assert.equal(await page.locator('.secrets-note').count(), 0, 'no line about secrets');
       await page.locator('.results-to', { hasText: 'Results go to CMS Sign Off (sample)' }).waitFor();
-      await page.locator('#au_rn_cycle > .grow', { hasText: 'Cycle v2.12' }).waitFor();
+      await page.locator('#au_rn_cycle > .grow', { hasText: 'v2.12' }).waitFor();
       await page.getByRole('button', { name: 'Start Run' }).click();
       await toast('Starting in GitHub Actions');
       // back on the suite's page: the run under In GitHub Actions, with its elapsed time, ↗ GitHub Log and Cancel Run

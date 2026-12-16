@@ -369,7 +369,8 @@ function tr_saveSetup(setup) {
 /**
  * Remove a test cycle of a tab: its status and comment columns are deleted from the
  * workbook, with the results in them. header: its status column's header, as Setup shows
- * it. The last cycle of a tab stays. If it was the current cycle, the latest one left is.
+ * it. Its only cycle can go too: the suite stays, with no cycle. If it was the current cycle,
+ * the latest one left is.
  */
 function tr_removeCycle(tabName, header) {
   var want = String(header == null ? '' : header).replace(/\s+/g, ' ').trim().toLowerCase();
@@ -380,7 +381,6 @@ function tr_removeCycle(tabName, header) {
     var ci = -1;
     m.cycles.forEach(function (c, i) { if (String(m.headers[c.status]).replace(/\s+/g, ' ').trim().toLowerCase() === want) ci = i; });
     if (ci < 0) throw tr_err_('NO_CYCLE', 'That test cycle is not in ' + m.tab + ' any more. Refresh.');
-    if (m.cycles.length < 2) throw tr_err_('LAST_CYCLE', 'This is the only test cycle of ' + m.tab + ', so it stays. Start a new cycle first.');
     var cy = m.cycles[ci];
     var cols = [cy.status];
     if (cy.comment >= 0) cols.push(cy.comment);
@@ -389,7 +389,7 @@ function tr_removeCycle(tabName, header) {
     var t = cfg.tabs[tabName];
     var left = m.cycles.filter(function (c, i) { return i !== ci; });
     if (String(t.cycle || '').toLowerCase() === cy.label.toLowerCase()) {
-      t.cycle = left[left.length - 1].label;
+      t.cycle = left.length ? left[left.length - 1].label : ''; // the last one can go too: the suite then has no cycle
       tr_metaPut_('config', 'global', cfg);
     }
     return { ok: true, tab: m.tab, removed: cy.label, cycles: left.map(function (c) { return c.label; }) };
@@ -442,6 +442,58 @@ function tr_renameCycle(tabName, header, label) {
       tr_metaPut_('config', 'global', cfg);
     }
     return { ok: true, tab: m.tab, from: cy.label, to: label };
+  });
+}
+
+/**
+ * Rename a tab (a test suite) in the workbook, the way Excel would: the tab itself, the references
+ * other tabs' formulas and dropdown lists make to it, and everything Test Run keeps under its name
+ * (its setup, path plan, automated marks, findings and inbox drafts). Evidence and automation runs
+ * live outside the workbook; the server moves those after this returns.
+ */
+function tr_renameTab(from, to) {
+  from = String(from == null ? '' : from);
+  to = String(to == null ? '' : to).trim();
+  if (!to) throw tr_err_('BAD_INPUT', 'Give the test suite a name.');
+  if (to.length > 31) throw tr_err_('BAD_INPUT', 'Excel allows 31 characters in a test suite name.');
+  if (/[\[\]:*?\/\\]/.test(to)) throw tr_err_('BAD_INPUT', 'Excel doesn\'t allow [ ] : * ? / \\ in a test suite name.');
+  if (/^'|'$/.test(to)) throw tr_err_('BAD_INPUT', 'A test suite name can\'t start or end with \'.');
+  if (to.toLowerCase() === 'history') throw tr_err_('BAD_INPUT', 'Excel keeps “History” for itself. Choose another name.');
+  return tr_withLock_(function () {
+    var ss = tr_ss_();
+    var sh = ss.getSheetByName(from);
+    if (!sh || from === TR_META || from === TR_SUMMARY || from === TR_ISSUES) throw tr_err_('NO_TAB', '“' + from + '” is not in this workbook any more. Refresh.');
+    if (to === from) return { ok: true, from: from, to: to, unchanged: true };
+    var low = to.toLowerCase();
+    if ([TR_META, TR_SUMMARY, TR_ISSUES].some(function (n) { return n.toLowerCase() === low; })) throw tr_err_('BAD_INPUT', '“' + to + '” is a name Test Run uses for its own tabs. Choose another name.');
+    ss.getSheets().forEach(function (o) {
+      if (o !== sh && String(o.getName()).toLowerCase() === low) throw tr_err_('EXISTS', 'This workbook already has a tab called “' + to + '”.');
+    });
+    sh.setName(to);
+    // What Test Run keeps under the tab's name follows it, with its saved date and author kept.
+    var move = function (kind, r, key, value) {
+      TRStore.remove(kind, r.key);
+      TRStore.put(kind, key, value, { updated: r.updated, by: r.by });
+    };
+    var cfg = tr_metaGet_('config', 'global');
+    if (cfg && cfg.tabs && cfg.tabs[from]) {
+      var tabs = {};
+      Object.keys(cfg.tabs).forEach(function (n) { tabs[n === from ? to : n] = cfg.tabs[n]; });
+      cfg.tabs = tabs;
+      var cr = tr_metaList_('config').filter(function (r) { return r.key === 'global'; })[0];
+      TRStore.put('config', 'global', cfg, { updated: cr ? cr.updated : tr_now_(), by: cr ? cr.by : tr_user_() });
+    }
+    tr_metaList_('paths').forEach(function (r) { if (r.key === from) move('paths', r, to, r.value); });
+    var prefix = from + '\n';
+    tr_metaList_('auto').forEach(function (r) {
+      if (String(r.key).indexOf(prefix) === 0) move('auto', r, to + '\n' + String(r.key).slice(prefix.length), r.value);
+    });
+    ['finding', 'inbox'].forEach(function (kind) {
+      tr_metaList_(kind).forEach(function (r) {
+        if (r.value && r.value.tab === from) { r.value.tab = to; TRStore.put(kind, r.key, r.value, { updated: r.updated, by: r.by }); }
+      });
+    });
+    return { ok: true, from: from, to: to };
   });
 }
 
@@ -1094,7 +1146,7 @@ function tr_caseAt_(tabName, r) {
 function tr_noteCycle_(m, label) {
   var cy = m.cycles[tr_findCycle_(m, label)];
   if (!cy) throw tr_err_('NO_CYCLE', 'This tab has no status column yet. Start a cycle in Setup.');
-  if (cy.comment < 0) throw tr_err_('NO_COMMENT', 'Cycle "' + (cy.label || 'Status') + '" has no Comment column, so the reason has nowhere to go. Add a Comment column next to its status column first.');
+  if (cy.comment < 0) throw tr_err_('NO_COMMENT', 'The test cycle “' + (cy.label || 'Status') + '” has no Comment column, so the reason has nowhere to go. Add a Comment column next to its status column first.');
   return cy;
 }
 

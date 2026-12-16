@@ -220,6 +220,13 @@ export class FakeSheet {
     return (this.cells[r] && this.cells[r][c]) || '';
   }
   getName() { return this.name; }
+  /** Renames the tab. Validations here are value lists only, so nothing refers to a tab by name. */
+  setName(name) {
+    this.ss.checkWrite();
+    this.name = String(name);
+    this.ss.writes++;
+    return this;
+  }
   getSheetId() { return this.ss.sheets.indexOf(this); }
   getLastRow() {
     for (let r = this.cells.length - 1; r >= 0; r--) if (this.cells[r].some((v) => String(v) !== '')) return r + 1;

@@ -189,6 +189,19 @@ export class EvidenceStore {
     return n;
   }
 
+  /** A test suite (tab) was renamed: its files now belong to the new name (they stay where they are). */
+  renameTab(book, from, to) {
+    const idx = this.read(book);
+    let n = 0;
+    const items = {};
+    for (const it of Object.values(idx.items)) {
+      if (it.tab === from) { it.tab = to; n++; }
+      items[keyOf(it.tab, it.cycle, it.caseKey, it.kind)] = it;
+    }
+    if (n) this.write(book, { version: 2, items });
+    return n;
+  }
+
   /** Detach and delete one of a case's files for good. Returns the removed item, or null. */
   remove(book, tab, cycle, caseKey, kind) {
     const idx = this.read(book);
@@ -206,6 +219,20 @@ export class EvidenceStore {
   }
 
   pathOf(book, it) { return join(this.dirOf(book), it.file); }
+
+  /**
+   * A workbook was renamed: its folder takes the new name. A folder already there under the new name
+   * belongs to no workbook (a deleted one's leftovers); it is set aside rather than deleted.
+   */
+  renameBook(from, to) {
+    const a = this.dirOf(from);
+    const b = this.dirOf(to);
+    if (a === b || !existsSync(a)) return false;
+    if (a.toLowerCase() !== b.toLowerCase() && existsSync(b)) renameSync(b, `${b}.old-${Date.now()}`);
+    mkdirSync(dirname(b), { recursive: true });
+    renameSync(a, b);
+    return true;
+  }
 
   /** A workbook is deleted: its evidence goes too. */
   removeBook(book) {

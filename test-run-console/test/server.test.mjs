@@ -288,7 +288,7 @@ for (const B of BACKENDS) {
     assert.equal(call('api_startCycle', TAB, 'V2.20.1').code, 'EXISTS');
   });
 
-  test_('removing an earlier cycle deletes its two columns and results; the last cycle stays', async () => {
+  test_('removing a cycle deletes its two columns and results; the only one left can go too', async () => {
     const { ss, call } = await setup();
     assert.equal(call('api_startCycle', TAB, 'v2.20.1').ok, true);
     const c = caseOf(call('api_loadTab', TAB, 'v2.20.1'), 'CMS/04');
@@ -304,8 +304,86 @@ for (const B of BACKENDS) {
     assert.equal(d.cycles[d.cycleIdx].label, 'v2.20.1', 'the latest cycle left becomes the current one');
     assert.equal(caseOf(d, 'CMS/04').statuses[0], 'Pass', 'the other cycle keeps its results');
     assert.equal(call('api_summary', TAB).summary.comparison, null, 'nothing left to compare with');
-    assert.equal(call('api_removeCycle', TAB, 'Test Status / v2.20.1').code, 'LAST_CYCLE');
     assert.equal(call('api_removeCycle', TAB, 'Test Status / v9').code, 'NO_CYCLE');
+    // the only cycle left: the suite stays, with no cycle, and starts one again from the default dropdown
+    const last = call('api_removeCycle', TAB, 'Test Status / v2.20.1');
+    assert.equal(last.ok, true, last.error);
+    assert.deepEqual([last.removed, last.cycles], ['v2.20.1', []]);
+    const none = call('api_loadTab', TAB);
+    assert.deepEqual([none.cycles, none.cycleIdx], [[], -1]);
+    assert.ok(none.cases.length, 'the test cases stay');
+    assert.equal(call('api_bootstrap').config.tabs[TAB].cycle, '', 'no current cycle');
+    assert.equal(call('api_mark', { tab: TAB, key: c.key, sh: c.sh, row: c.row, cycle: '', expect: '', status: 'Pass' }).ok, false, 'nothing to mark');
+    assert.equal(call('api_startCycle', TAB, 'v2.21').ok, true);
+    assert.deepEqual(call('api_loadTab', TAB).cycles.map((x) => x.label), ['v2.21']);
+  });
+
+  test_('renaming a test suite renames its tab; its setup, findings, plans, drafts and automated marks follow', async () => {
+    const NEW = 'Smoke checks';
+    const prepare = B.name === 'xlsx' ? (ss) => {
+      // another tab reads a dropdown list and a formula from this one, the way workbooks often do
+      const ws = ss.wb.getWorksheet('Dashboard KPI');
+      ws.getCell('Z2').dataValidation = { type: 'list', allowBlank: true, formulae: [`'${TAB}'!$A$1:$A$2`] };
+      ws.getCell('Z3').value = { formula: `'${TAB}'!A1&" ('${TAB}'!A1)"` };
+    } : null;
+    const { ss, store, call } = await setup({}, prepare);
+    const meta = { updated: '2026-11-01T10:00:00Z', by: 'asha@example.org' };
+    store.put('paths', TAB, { paths: [{ name: 'Mine' }] }, meta);
+    store.put('auto', [TAB, 'v2.12', 'CMS/02'].join('\n'), { runId: 'r1', wroteStatus: true }, meta);
+    store.put('auto', ['Dashboard KPI', 'v1', 'K/1'].join('\n'), { runId: 'r2' }, meta);
+    store.put('finding', 'F-001', { text: 'Wrong label', tab: TAB }, meta);
+    store.put('finding', 'F-002', { text: 'Elsewhere', tab: 'Dashboard KPI' }, meta);
+    store.put('inbox', 'I-1', { tab: TAB, type: 'draft', items: [] }, meta);
+
+    const r = call('api_renameTab', TAB, `  ${NEW} `);
+    assert.equal(r.ok, true, r.error);
+    assert.deepEqual([r.from, r.to], [TAB, NEW]);
+    assert.equal(ss.getSheetByName(TAB), null);
+    assert.ok(ss.getSheetByName(NEW));
+    const boot = call('api_bootstrap');
+    assert.deepEqual(boot.tabs.map((t) => t.name), [NEW, 'CMS 2.20.1 Features', 'Dashboard KPI'], 'same place in the workbook');
+    assert.equal(boot.config.tabs[TAB], undefined);
+    assert.equal(boot.config.tabs[NEW].role, 'manual', 'its setup moved');
+    const d = call('api_loadTab', NEW);
+    assert.equal(d.ok, true, d.error);
+    assert.deepEqual(d.cycles.map((c) => c.label), ['v2.12']);
+    assert.equal(store.get('paths', TAB), null);
+    assert.deepEqual(store.list('paths').map((x) => [x.key, x.updated, x.by]), [[NEW, meta.updated, meta.by]], 'path plan moved, its date kept');
+    assert.deepEqual(store.list('auto').map((x) => x.key).sort(), [['Dashboard KPI', 'v1', 'K/1'].join('\n'), [NEW, 'v2.12', 'CMS/02'].join('\n')]);
+    assert.equal(store.get('finding', 'F-001').tab, NEW);
+    assert.equal(store.get('finding', 'F-002').tab, 'Dashboard KPI', 'other tabs untouched');
+    assert.equal(store.list('finding').find((x) => x.key === 'F-001').by, meta.by);
+    assert.equal(store.get('inbox', 'I-1').tab, NEW);
+    if (B.name === 'xlsx') {
+      const ws = ss.wb.getWorksheet('Dashboard KPI');
+      assert.deepEqual(ws.getCell('Z2').dataValidation.formulae, [`'${NEW}'!$A$1:$A$2`], 'the dropdown list points at the new name');
+      assert.equal(ws.getCell('Z3').value.formula, `'${NEW}'!A1&" ('${TAB}'!A1)"`, 'the reference follows; quoted text stays');
+      const list = ss.getSheetByName('Dashboard KPI').getRange(2, 26).getDataValidations()[0][0].getCriteriaValues()[0].getDisplayValues();
+      assert.equal(list.length, 2, 'the dropdown still reads its list');
+      const again = await XBook.fromBuffer(Buffer.from(await ss.toBuffer()), 'again');
+      assert.ok(again.getSheetByName(NEW), 'the new name is saved in the file');
+    }
+
+    // Excel's rules, and names already taken
+    const code = (to) => { const x = call('api_renameTab', NEW, to); return x.ok ? 'ok' : x.code + ': ' + x.error; };
+    assert.match(code(''), /^BAD_INPUT: Give the test suite a name/);
+    assert.match(code('x'.repeat(32)), /^BAD_INPUT: Excel allows 31 characters/);
+    assert.match(code('Smoke [2]'), /^BAD_INPUT: Excel doesn't allow/);
+    assert.match(code("'Smoke"), /^BAD_INPUT: .*start or end with '/);
+    assert.match(code('history'), /^BAD_INPUT: Excel keeps/);
+    assert.match(code('dashboard kpi'), /^EXISTS: This workbook already has a tab called/);
+    assert.match(code('Test Run Summary'), /^BAD_INPUT: .*Test Run uses/);
+    assert.equal(call('api_renameTab', 'Nope', 'X').code, 'NO_TAB');
+    assert.equal(call('api_renameTab', NEW, NEW).unchanged, true);
+    // only the case changes; an apostrophe inside the name is fine
+    assert.equal(code('SMOKE checks'), 'ok');
+    assert.ok(call('api_loadTab', 'SMOKE checks').ok);
+    assert.equal(call('api_renameTab', 'SMOKE checks', "Asha's smoke checks").ok, true);
+    assert.equal(call('api_loadTab', "Asha's smoke checks").ok, true);
+    if (B.name === 'xlsx') {
+      const list = ss.getSheetByName('Dashboard KPI').getRange(2, 26).getDataValidations()[0][0].getCriteriaValues()[0].getDisplayValues();
+      assert.equal(list.length, 2, 'a name with an apostrophe still resolves');
+    }
   });
 
   test_('starting the first cycle on a tab with no status column creates one with the default dropdown', async () => {

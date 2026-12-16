@@ -106,6 +106,40 @@ export class Library {
     return clean;
   }
 
+  /**
+   * Rename a workbook: the file and its Test Run data (the sidecar). Daily backups keep the old name (they
+   * are copies from those days). to may leave out .xlsx. Returns { to } (the new file name), or
+   * { to, unchanged: true }. What else refers to the workbook by name is the caller's to move.
+   */
+  rename(from, to) {
+    const src = this.path(from);
+    if (!existsSync(src)) throw Object.assign(new Error(`"${from}" is not in the sheets folder any more.`), { code: 'NO_BOOK' });
+    const base = String(to == null ? '' : to).trim().replace(/\.xlsx$/i, '').trim();
+    const bad = (msg) => Object.assign(new Error(msg), { code: 'BAD_INPUT' });
+    if (!base) throw bad('Give the workbook a name.');
+    if (/[\\/:\0]/.test(base)) throw bad('A workbook name can\'t have / \\ or :.');
+    if (base.startsWith('.') || base.startsWith('~$')) throw bad('A workbook name can\'t start with . or ~$.');
+    if (base.length > 120) throw bad('Keep the workbook name to 120 characters.');
+    const name = `${base}.xlsx`;
+    if (name === from) return { to: name, unchanged: true };
+    if (this.list().some((b) => b.name !== from && b.name.toLowerCase() === name.toLowerCase())) {
+      throw Object.assign(new Error(`A workbook called “${base}” is already here.`), { code: 'EXISTS' });
+    }
+    if (this.excelOpen(from)) throw Object.assign(new Error(`“${from.replace(/\.xlsx$/i, '')}” is open in Excel. Close it there first.`), { code: 'EXCEL_OPEN' });
+    const entry = this.open.get(from);
+    if (entry) entry.store.flush();
+    renameSync(src, join(this.dir, name));
+    const side = this.storeFile(from);
+    const next = this.storeFile(name);
+    if (existsSync(side)) {
+      // a sidecar already under the new name belongs to no workbook (one removed outside Test Run): set aside
+      if (side.toLowerCase() !== next.toLowerCase() && existsSync(next)) renameSync(next, `${next}.old-${Date.now()}`);
+      renameSync(side, next);
+    }
+    this.open.delete(from);
+    return { to: name };
+  }
+
   /** Remove a workbook and its Test Run data (the sidecar). Daily backups in .testrun/backups stay. */
   remove(name) {
     const file = this.path(name);

@@ -213,12 +213,12 @@ test('console end to end in a browser', { skip: !chromium && 'Playwright not fou
       await page.locator('[data-action=start-cycle][data-index="0"]').click();
       await page.locator('.toast', { hasText: 'v2.20.1' }).first().waitFor();
       await page.locator('.nav [data-view=run]').click();
-      await page.locator('#cyclePick > .grow', { hasText: 'Cycle v2.20.1' }).waitFor();
+      await page.locator('#cyclePick > .grow', { hasText: 'v2.20.1' }).waitFor();
       assert.deepEqual((await disk())[0].slice(7, 11), ['Test Status / v2.12', 'Comment / v2.12', 'Test Status / v2.20.1', 'Comment / v2.20.1']);
       // ✎ renames a cycle (both its columns); then back, as the later steps use v2.12
       await page.locator('.nav [data-view=setup]').click();
       for (const [from, to] of [['v2.12', 'v2.12 retest'], ['v2.12 retest', 'v2.12']]) {
-        await page.locator(`.cycle-chip:has-text("Test Status / ${from}") [data-action=cycle-rename]`).first().click();
+        await page.locator(`[data-action=cycle-rename][data-header="Test Status / ${from}"]`).click();
         await page.locator('#cycRename').fill(to);
         await page.locator('#cycRename').press('Enter');
         await page.locator('.toast', { hasText: `Renamed the cycle ${from} to ${to}` }).waitFor();
@@ -544,8 +544,8 @@ test('console end to end in a browser', { skip: !chromium && 'Playwright not fou
     await t.test('Setup has Workbook and Access parts; cycles come before the columns', async () => {
       await page.locator('.nav [data-view=setup]').click();
       await page.locator('[data-action=setup-part][data-part=workbook]').click();
-      const card = page.locator('section.card', { hasText: 'Test cycles' }).first();
-      const order = await card.evaluate((el) => [...el.querySelectorAll('h3, details.columns > summary')].map((x) => x.textContent.trim().split(' ')[0]));
+      const card = page.locator('section.suite-card', { hasText: 'Test cycles' }).first();
+      const order = await card.evaluate((el) => [...el.querySelectorAll('.part-title, details.columns > summary')].map((x) => x.textContent.trim().split(' ')[0]));
       assert.deepEqual(order.slice(0, 2), ['Test', 'Columns'], 'cycles first, then the folded columns');
       assert.equal(await card.locator('details.columns').evaluate((d) => d.open), false, 'columns folded once saved');
       assert.equal(await page.locator('#users').count(), 0);
@@ -786,21 +786,82 @@ test('console end to end in a browser', { skip: !chromium && 'Playwright not fou
       chmodSync(file, 0o644);
     });
 
-    await t.test('Setup: × removes an earlier test cycle, after a pop-up saying it cannot be undone', async () => {
+    await t.test('Setup: × removes a test cycle, its only one too; Run then shows a message and no test cases', async () => {
       server.library.open.delete(BOOK); // writable again
       await page.reload();
       await page.locator('.nav [data-view=setup]').click();
-      const card = page.locator('section').filter({ has: page.getByRole('heading', { name: TAB, exact: true }) });
+      const card = page.locator('section.suite-card').filter({ has: page.getByRole('heading', { name: TAB, exact: true }) });
       await card.locator('.cycle-chip', { hasText: 'v2.12' }).locator('[data-action=cycle-remove]').click();
       await page.locator('.modal-box', { hasText: 'This cannot be undone.' }).waitFor();
+      assert.equal(await page.locator('.modal-box', { hasText: 'backups' }).count(), 0);
       await page.locator('.modal-box').getByRole('button', { name: 'Remove cycle' }).click();
-      await page.locator('.toast', { hasText: 'Removed the cycle' }).waitFor();
+      await page.locator('.toast', { hasText: 'Removed the test cycle “v2.12”' }).waitFor();
       await eventually(async () => !(await disk())[0].some((h) => /v2\.12/.test(h)));
       await card.locator('.cycle-chip', { hasText: 'v2.20.1' }).waitFor();
       assert.equal(await card.locator('.cycle-chip').count(), 1);
-      assert.equal(await card.locator('[data-action=cycle-remove]').count(), 0, 'the last cycle stays');
       await page.locator('.nav [data-view=run]').click();
-      assert.deepEqual(await ddOptions(page, 'cyclePick'), ['Cycle v2.20.1']);
+      assert.deepEqual(await ddOptions(page, 'cyclePick'), ['v2.20.1']);
+      // the only one left goes too: the suite stays, with no test cycle
+      await page.locator('.nav [data-view=setup]').click();
+      await card.locator('.cycle-chip', { hasText: 'v2.20.1' }).locator('[data-action=cycle-remove]').click();
+      await page.locator('.modal-box').getByRole('button', { name: 'Remove cycle' }).click();
+      await page.locator('.toast', { hasText: 'It has no test cycle now.' }).waitFor();
+      await card.getByText('No test cycle. The suite stays as it is').waitFor();
+      await page.locator('.nav [data-view=run]').click();
+      await page.locator('.no-cycle h3', { hasText: `${TAB} has no test cycle` }).waitFor();
+      await page.locator('.no-cycle').getByText('To run this suite, add a test cycle in Setup.').waitFor();
+      assert.equal(await page.locator('.case').count(), 0, 'no test cases to mark');
+      assert.equal(await page.locator('#cyclePick').count(), 0, 'no Test cycle dropdown');
+      await page.locator('.no-cycle').getByRole('button', { name: 'Open Setup' }).click();
+      await page.locator('#newCycle0').fill('v2.21');
+      await page.locator('[data-action=start-cycle][data-index="0"]').click();
+      await page.locator('.toast', { hasText: 'Started the test cycle “v2.21”' }).waitFor();
+      await page.locator('.nav [data-view=run]').click();
+      await page.locator('#cyclePick > .grow', { hasText: 'v2.21' }).waitFor();
+    });
+
+    await t.test('Setup: Admin renames the workbook and a test suite in place, and only there', async () => {
+      await page.locator('.path-title').first().waitFor();
+      assert.equal(await page.locator('[data-action=ren-open]').count(), 0, 'no ✎ for these names in Run or the top bar');
+      await page.locator('.nav [data-view=setup]').click();
+      // a test suite: Excel's rules show under the field; Escape leaves it as it was
+      await page.locator(`[data-action=ren-open][data-tab="${TAB}"]`).click();
+      await page.locator('#renameIn').fill('Smoke [1]');
+      await page.locator('#renameIn').press('Enter');
+      await page.locator('.rename-box .bad-text', { hasText: 'Excel doesn\'t allow' }).waitFor();
+      await page.locator('#renameIn').press('Escape');
+      assert.equal(await page.locator('#renameIn').count(), 0);
+      await page.locator(`[data-action=ren-open][data-tab="${TAB}"]`).click();
+      await page.locator('#renameIn').fill('Smoke checks');
+      assert.equal(await page.locator('#n31').textContent(), '12 / 31');
+      await page.getByRole('button', { name: 'Save', exact: true }).first().click();
+      await page.locator('.toast', { hasText: `Renamed the test suite “${TAB}” to “Smoke checks”.` }).waitFor();
+      await page.getByRole('heading', { name: 'Smoke checks', exact: true }).waitFor();
+      assert.ok((await XBook.fromFile(file, 'x')).getSheetByName('Smoke checks'), 'the Excel tab is renamed');
+      // the workbook: its file is renamed
+      await page.locator('[data-action=ren-open][data-what=book]').click();
+      await page.locator('#renameIn').fill('CMS Pilot sign off');
+      await page.locator('#renameIn').press('Enter');
+      await page.locator('.toast', { hasText: 'Renamed the workbook to “CMS Pilot sign off”.' }).waitFor();
+      await page.locator('#bookPick > .grow', { hasText: 'CMS Pilot sign off' }).waitFor();
+      await page.locator('.wb-name', { hasText: 'CMS Pilot sign off' }).waitFor();
+      assert.ok(existsSync(join(sheets, 'CMS Pilot sign off.xlsx')) && !existsSync(file));
+      await page.locator('.nav [data-view=run]').click();
+      await page.locator('#cyclePick > .grow', { hasText: 'v2.21' }).waitFor();
+      await page.reload(); // the page opens the renamed workbook again
+      await page.locator('#bookPick > .grow', { hasText: 'CMS Pilot sign off' }).waitFor();
+      // back, for the steps after this one
+      await page.locator('.nav [data-view=setup]').click();
+      await page.locator('[data-action=ren-open][data-what=book]').click();
+      await page.locator('#renameIn').fill(BOOK.replace(/\.xlsx$/, ''));
+      await page.locator('#renameIn').press('Enter');
+      await page.locator('.toast', { hasText: 'Renamed the workbook to' }).waitFor();
+      await page.locator('[data-action=ren-open][data-tab="Smoke checks"]').click();
+      await page.locator('#renameIn').fill(TAB);
+      await page.locator('#renameIn').press('Enter');
+      await page.locator('.toast', { hasText: `to “${TAB}”` }).waitFor();
+      assert.ok(existsSync(file));
+      await page.locator('.nav [data-view=run]').click();
     });
 
     await t.test('a tab name Excel cut at 31 characters shows with …', async () => {

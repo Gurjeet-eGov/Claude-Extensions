@@ -347,6 +347,16 @@ export function createAutomation(ctx) {
       for (const m of gone) store.remove(m.id);
       return gone.length;
     },
+    /** A workbook was renamed: its runs, the suites linked to it and the runs going follow. */
+    renameBook(from, to) {
+      const change = (a) => (a && a.book === from ? { book: to } : null);
+      return store.renameAttach(change) + store.renameBookInSuites(from, to) + github.renameAttach(change);
+    },
+    /** A test suite (tab) of a workbook was renamed: the runs attached to it, kept and going, follow. */
+    renameTab(book, from, to) {
+      const change = (a) => (a && a.book === book && a.tab === from ? { tab: to } : null);
+      return store.renameAttach(change) + github.renameAttach(change);
+    },
   };
 }
 

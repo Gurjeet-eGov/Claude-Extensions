@@ -499,7 +499,7 @@ export function createGithubRuns(ctx) {
     const at = await checkAttach(body, person, suite);
     if (!at.ok) throw err(at.code, at.error);
     const had = alreadyKept(suite.id, ghRun.id, at.attach);
-    if (had) throw err('ALREADY', `Run #${ghRun.run_number} is already in Test Run, attached to ${at.attach.tab} › ${at.attach.cycle ? `Cycle ${at.attach.cycle}` : 'Status'}.`);
+    if (had) throw err('ALREADY', `Run #${ghRun.run_number} is already in Test Run, attached to ${at.attach.tab} › ${at.attach.cycle || 'Status'}.`);
     const r = await importRun(suite, owner, repo, ghRun, at.attach, { by: person.name, casePatterns: own });
     return { run: withRate(r.meta), removed: r.removed, kept: store.group(r.meta).map(withRate), summary: r.summary, marks: r.marks, githubRun: { id: ghRun.id, number: ghRun.run_number, htmlUrl: ghRun.html_url } };
   }
@@ -874,6 +874,13 @@ export function createGithubRuns(ctx) {
     handle,
     /** Every job, as kept (for tests and the server). */
     jobs: () => jobs.list.map(jobOut),
+    /** A workbook or test suite was renamed: runs going (and just finished) follow. change as in store.renameAttach. */
+    renameAttach(change) {
+      let n = 0;
+      for (const j of jobs.list) { const to = change(j.attach); if (to) { j.attach = { ...j.attach, ...to }; n++; } }
+      if (n) jobs.save();
+      return n;
+    },
     /** Look at the runs going now (tests drive this instead of waiting for the timer). */
     tick,
     /** Wait until no job is going, or ms pass (tests). */

@@ -3,7 +3,7 @@
 // and who may read or act: a viewer reads but doesn't import; someone without the workbook sees nothing.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, writeFileSync, readFileSync, existsSync, mkdirSync } from 'node:fs';
+import { mkdtempSync, writeFileSync, readFileSync, existsSync, mkdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import ExcelJS from 'exceljs';
@@ -16,7 +16,7 @@ const TAB = 'CMS 2.20.1';
 const fx = (name) => readFileSync(new URL(`./fixtures/automation/${name}`, import.meta.url));
 const KEYS = { viewer: newKey(), tester: newKey(), outsider: newKey() };
 
-async function start({ keep } = {}) {
+async function start({ keep, app } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'testrun-autohttp-'));
   const sheets = join(dir, 'sheets');
   mkdirSync(join(sheets, '.testrun'), { recursive: true });
@@ -29,6 +29,7 @@ async function start({ keep } = {}) {
       { id: 't2', name: 'Rahul', role: 'tester', hash: hashKey(KEYS.outsider), books: ['Bomet UAT.xlsx'] },
     ] },
     ...(keep ? { automation: { keep } } : {}),
+    ...(app || {}),
   }));
   const server = createServer({ sheetsDir: sheets, ghPath: '/nope/gh' });
   writeFileSync(join(sheets, BOOK), await buildSampleXlsx());
@@ -380,5 +381,90 @@ test('case-ID patterns: a suite has several; an import can give its own, for it 
     const run2 = (await s.req('GET', `/api/automation/run?id=${plain.run.id}`)).run;
     assert.deepEqual([run2.casePatterns, run2.tests.map((t) => t.caseIds)], [['CMS/\\d+', 'SEC/\\d+'], [['CMS/001'], ['SEC/001'], [], []]]);
     assert.deepEqual((await s.req('GET', '/api/automation')).suites[0].casePatterns, ['CMS/\\d+', 'SEC/\\d+'], 'the suite keeps its own');
+  } finally { s.close(); }
+});
+
+test('renaming a test suite in Setup: its runs and evidence follow; testers and a workbook open in Excel are refused', async () => {
+  const s = await start();
+  try {
+    const id = (await s.req('POST', '/api/automation/suites', { body: { name: 'CMS', casePattern: 'CMS/\\d+' } })).suite.id;
+    const run = await s.importFile(id, 'r.xml', fx('playwright-junit.xml'));
+    assert.equal(run.ok, true, run.error);
+    const png = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(400, 7)]);
+    const up = await s.req('POST', `/api/evidence?${s.q({ book: BOOK, tab: TAB, cycle: 'v2.12', key: 'CMS/04' })}`, { raw: png, type: 'application/octet-stream' });
+    assert.equal(up.ok, true, up.error);
+
+    const asTester = await s.req('POST', '/api/call/api_renameTab', { body: { book: BOOK, args: [TAB, 'Smoke'] }, key: KEYS.tester });
+    assert.deepEqual([asTester.status, asTester.code], [403, 'FORBIDDEN'], 'Admin only');
+    const lock = join(s.sheets, `~$${BOOK}`);
+    writeFileSync(lock, '');
+    assert.equal((await s.call('api_renameTab', TAB, 'Smoke')).code, 'EXCEL_OPEN', 'Excel would save over it');
+    rmSync(lock);
+
+    const r = await s.call('api_renameTab', TAB, 'Smoke');
+    assert.equal(r.ok, true, r.error);
+    assert.deepEqual((await s.req('GET', '/api/automation')).runs.map((m) => m.attach.tab), ['Smoke'], 'the run is attached to the new name');
+    assert.equal((await s.req('GET', `/api/automation/run?id=${run.run.id}`)).run.attach.tab, 'Smoke');
+    const file = await s.req('GET', `/api/evidence/file?${s.q({ book: BOOK, tab: 'Smoke', cycle: 'v2.12', key: 'CMS/04', kind: 'photo' })}`);
+    assert.equal(file.status, 200, 'the screenshot belongs to the new name');
+    const loaded = await s.call('api_loadTab', 'Smoke', 'v2.12');
+    assert.equal(loaded.ok, true, loaded.error);
+    assert.equal((await s.req('GET', `/api/automation/cycle?${s.q({ book: BOOK, tab: 'Smoke', cycle: 'v2.12' })}`)).ok, true);
+  } finally { s.close(); }
+});
+
+test('renaming a workbook in Setup: its file, Test Run data, runs, suites, evidence, Access and publish ticks follow; old names still reach it', async () => {
+  const s = await start({ app: { publish: { books: { [BOOK]: true } } } });
+  try {
+    const NEW = 'CMS Pilot sign off.xlsx';
+    const id = (await s.req('POST', '/api/automation/suites', { body: { name: 'CMS', casePattern: 'CMS/\\d+', books: [BOOK] } })).suite.id;
+    const run = await s.importFile(id, 'r.xml', fx('playwright-junit.xml'));
+    assert.equal(run.ok, true, run.error);
+    const png = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(400, 7)]);
+    const up = await s.req('POST', `/api/evidence?${s.q({ book: BOOK, tab: TAB, cycle: 'v2.12', key: 'CMS/04' })}`, { raw: png, type: 'application/octet-stream' });
+    assert.equal(up.ok, true, up.error);
+    assert.equal((await s.req('POST', '/api/team/people/update', { body: { id: 't2', books: [BOOK] } })).ok, true);
+    writeFileSync(join(s.sheets, 'Other.xlsx'), await buildSampleXlsx());
+
+    const rename = (to, key) => s.req('POST', '/api/books/rename', { body: { from: BOOK, to }, key });
+    assert.deepEqual([(await rename('X', KEYS.tester)).status, (await rename('X', KEYS.tester)).code], [403, 'FORBIDDEN'], 'Admin only');
+    assert.match((await rename('  ')).error, /Give the workbook a name/);
+    assert.equal((await rename('a/b')).code, 'BAD_INPUT');
+    assert.equal((await rename('.hidden')).code, 'BAD_INPUT');
+    assert.equal((await rename('other')).code, 'EXISTS', 'another workbook has that name, case ignored');
+    const lock = join(s.sheets, `~$${BOOK}`);
+    writeFileSync(lock, '');
+    assert.equal((await rename('CMS Pilot sign off')).code, 'EXCEL_OPEN');
+    rmSync(lock);
+    assert.equal((await rename(BOOK)).unchanged, true);
+
+    const r = await rename(' CMS Pilot sign off ');
+    assert.equal(r.ok, true, r.error);
+    assert.deepEqual(r.renamed, { from: BOOK, to: NEW });
+    assert.deepEqual(r.books.map((b) => b.name), [NEW, 'Other.xlsx']);
+    assert.deepEqual(r.automationBooks, [NEW]);
+    assert.equal(existsSync(join(s.sheets, BOOK)), false);
+    assert.ok(existsSync(join(s.sheets, NEW)));
+    assert.ok(existsSync(join(s.sheets, '.testrun', 'CMS Pilot sign off.json')), 'its Test Run data moved');
+    assert.ok(existsSync(join(s.sheets, '.testrun', 'evidence', 'CMS Pilot sign off')), 'its evidence folder moved');
+    const boot = await s.req('POST', '/api/call/api_bootstrap', { body: { book: NEW, args: [] } });
+    assert.equal(boot.book, NEW);
+    assert.ok(boot.config && boot.config.tabs[TAB], 'its Setup is kept');
+    const auto = await s.req('GET', '/api/automation');
+    assert.deepEqual(auto.runs.map((m) => m.attach.book), [NEW]);
+    assert.deepEqual(auto.suites.map((x) => x.books), [[NEW]]);
+    assert.equal((await s.req('GET', `/api/automation/run?id=${run.run.id}`)).run.attach.book, NEW);
+    assert.equal((await s.req('GET', `/api/evidence/file?${s.q({ book: NEW, tab: TAB, cycle: 'v2.12', key: 'CMS/04', kind: 'photo' })}`)).status, 200);
+    const app = JSON.parse(readFileSync(join(s.sheets, '.testrun', 'app.json'), 'utf8'));
+    assert.deepEqual(Object.keys(app.publish.books), [NEW], 'publish tick moved');
+    assert.deepEqual(app.team.people.find((p) => p.id === 't2').books, [NEW], 'Access moved');
+
+    // a page still on the old name (a teammate's, say) reaches the renamed workbook, never another one
+    const old = await s.call('api_loadTab', TAB, 'v2.12');
+    assert.deepEqual([old.ok, old.book], [true, NEW]);
+    assert.equal((await s.req('GET', `/api/evidence/file?${s.q({ book: BOOK, tab: TAB, cycle: 'v2.12', key: 'CMS/04', kind: 'photo' })}`)).status, 200);
+    // renamed again: the first name still finds it
+    assert.equal((await s.req('POST', '/api/books/rename', { body: { from: NEW, to: 'CMS Pilot' } })).ok, true);
+    assert.equal((await s.call('api_bootstrap')).book, 'CMS Pilot.xlsx');
   } finally { s.close(); }
 });
