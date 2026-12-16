@@ -84,22 +84,33 @@ test('Bug Reporter offers "Also add this to Test Run" on the form: the suite, an
     assert.deepEqual(await rp.locator('#trBook option').allTextContents(), ['CMS Sign Off (sample)'], 'the workbook, then its suites');
     assert.deepEqual(await rp.locator('#trSuite option').allTextContents(), ['CMS 2.20.1', 'CMS 2.20.1 Features', 'Dashboard KPI']);
     assert.equal(await rp.locator('#trSuite option:checked').textContent(), 'CMS 2.20.1', 'starts on the suite open in Test Run');
+    // Test case is a searchable dropdown (lib/dropdown.js): the <select> stays hidden, holding the value
+    const caseField = rp.locator('label.field:has(#trCase) .multi-btn');
     assert.equal(await rp.locator('#trNoteChk').isChecked(), false, 'starts unticked');
-    assert.equal(await rp.locator('#trCase').isVisible(), false, 'the pickers show once ticked');
+    assert.equal(await caseField.isVisible(), false, 'the pickers show once ticked');
     await rp.locator('#trNoteChk').check();
     assert.equal(await rp.evaluate(() => chrome.storage.local.get('testRunNote').then((x) => x.testRunNote)), true, 'choice remembered');
-    await rp.locator('#trCase').waitFor({ state: 'visible' });
-    await rp.waitForFunction(() => document.querySelectorAll('#trCases option').length === 18);
-    assert.match(await rp.locator('#trCases option').first().getAttribute('value'), /^CMS\/01 · Verify if the CSR sees/);
+    await caseField.waitFor({ state: 'visible' });
+    await rp.waitForFunction(() => document.querySelectorAll('#trCase option').length === 19);
+    assert.deepEqual([await rp.locator('#trCase option').first().textContent(), await rp.locator('#trCase').inputValue()], ['None (add it as a finding)', ''], 'None first, and chosen');
+    assert.match(await rp.locator('#trCase option').nth(1).getAttribute('value'), /^CMS\/01 · Verify if the CSR sees/);
     assert.match(await rp.locator('#trHint').textContent(), /added as a finding/);
 
     await rp.locator('input[name=prio][value=P2]').check({ force: true });
     await rp.locator('#actual').fill('No Reopen button on a complaint resolved 4 days ago');
-    await rp.locator('#trCase').fill('CMS/99');
-    assert.match(await rp.locator('#trHint').textContent(), /No test case like "CMS\/99"/);
-    await rp.locator('#skipClaude').click();
-    await rp.locator('#formErr', { hasText: 'Pick the test case from the list' }).waitFor();
-    await rp.locator('#trCase').fill('CMS/12');
+    // only the suite's cases can be picked: a search for another finds nothing, and None stays
+    const search = rp.locator('label.field:has(#trCase) .dd-search');
+    await caseField.click();
+    await search.fill('CMS/99');
+    await rp.locator('label.field:has(#trCase) .dd-none', { hasText: 'Nothing matches' }).waitFor();
+    await rp.keyboard.press('Escape');
+    assert.equal(await rp.locator('#trCase').inputValue(), '');
+    // Enter in the search box picks the first case that matches
+    await caseField.click();
+    await search.fill('CMS/12');
+    await search.press('Enter');
+    assert.match(await rp.locator('#trCase').inputValue(), /^CMS\/12 · /);
+    assert.match(await caseField.textContent(), /^CMS\/12 · /, 'the field shows the case picked');
     assert.match(await rp.locator('#trHint').textContent(), /CMS\/12 will be marked failed in cycle v2\.12, with the issue linked/);
     assert.equal(await rp.locator('#claudeApis').isChecked(), true, 'Claude reads the ticked API calls unless switched off');
     await rp.locator('#skipClaude').click();
@@ -131,10 +142,12 @@ test('Bug Reporter offers "Also add this to Test Run" on the form: the suite, an
 
     // Another suite: the case list follows it; with no case, the bug becomes a finding there.
     await rp.locator('#back').click();
-    await rp.locator('#trSuite').selectOption({ label: 'CMS 2.20.1 Features' });
+    await rp.locator('label.field:has(#trSuite) .multi-btn').click();
+    await rp.locator('label.field:has(#trSuite) .dd-item', { hasText: 'CMS 2.20.1 Features' }).click();
+    await rp.waitForFunction(() => chrome.storage.local.get('testRunSuite').then((x) => !!x.testRunSuite && x.testRunSuite.tab === 'CMS 2.20.1 Features'));
     assert.deepEqual(await rp.evaluate(() => chrome.storage.local.get('testRunSuite').then((x) => x.testRunSuite)), { book: BOOK, tab: 'CMS 2.20.1 Features' }, 'suite remembered');
     assert.equal(await rp.locator('#trCase').inputValue(), '', 'the case picked in the other suite is cleared');
-    await rp.waitForFunction(() => /^CMS\/0/.test((document.querySelector('#trCases option') || {}).value || '') && !/^CMS\/01 · Verify if the CSR/.test(document.querySelector('#trCases option').value));
+    await rp.waitForFunction(() => { const o = document.querySelectorAll('#trCase option')[1]; return !!o && /^CMS\/0/.test(o.value) && !/^CMS\/01 · Verify if the CSR/.test(o.value); });
     const res = await fileNote({ number: 77, suite: { book: BOOK, tab: 'CMS 2.20.1 Features' } });
     assert.deepEqual([res.kind, res.key, res.book, res.tab], ['finding', 'F-001', BOOK, 'CMS 2.20.1 Features']);
     const f = (await call('api_listFindings')).findings[0];
@@ -179,6 +192,13 @@ test('Test Run Extension end to end', { skip: !chromium && 'Playwright not found
   ctx.on('page', (p) => p.on('pageerror', (e) => errors.push(e.message)));
   const popupUrl = `chrome-extension://${TRX_ID}/popup/popup.html`;
   let popup;
+  /** Find test case, a searchable dropdown (lib/dropdown.js): type the ID, Enter picks the first match. */
+  const findCase = async (id) => {
+    await popup.locator('.multi-btn[aria-label="Find test case"]').click();
+    await popup.locator('.multi-pop .dd-search').fill(id);
+    await popup.locator('.multi-pop .dd-search').press('Enter');
+    await popup.locator('.lb', { hasText: id }).waitFor();
+  };
   try {
     await t.test('signed out, the extension only asks for the access link', async () => {
       popup = await ctx.newPage();
@@ -191,8 +211,8 @@ test('Test Run Extension end to end', { skip: !chromium && 'Playwright not found
       await popup.locator('#link').fill(base);
       await popup.getByRole('button', { name: 'Sign in' }).click();
       await popup.getByRole('button', { name: 'Choose Workbook/Suite' }).waitFor();
-      await popup.getByText('Set by Admin').waitFor();
-      await popup.getByText(/Video 1080p · 30 fps · up to about 1 min/).first().waitFor();
+      // the host's limits: the longest recording that fits in 20 MB at 1080p (whole seconds), then the quality
+      await popup.locator('.box', { hasText: 'Set by Admin' }).getByText('Video limit: 01m 07s · 1080p, 30 fps').waitFor();
     });
 
     let consolePage;
@@ -236,14 +256,16 @@ test('Test Run Extension end to end', { skip: !chromium && 'Playwright not found
     await t.test('evidence: used by the next result; changing that result needs new evidence; removing deletes it', async () => {
       const up = await api('POST', `/api/evidence?book=${encodeURIComponent(BOOK)}&tab=${encodeURIComponent(TAB)}&cycle=v2.12&key=CMS%2F08`, PNG);
       assert.equal(up.ok, true, up.error);
-      await popup.locator('#find').fill('CMS/08');
-      await popup.locator('#find').press('Enter');
+      await findCase('CMS/08');
       await popup.locator('.file .name', { hasText: up.added.name }).waitFor();
       await popup.locator('.st button[data-value="Fail"]').click();
       await popup.getByText('CMS/08: Fail, with evidence.').waitFor();
       assert.match((await caseIn('CMS/08')).comment, new RegExp(`Evidence: ${up.added.name.replace(/\./g, '\\.')}`));
+      await popup.locator('.lb', { hasText: 'CMS/09' }).waitFor(); // moved on
       await popup.locator('[data-action=prev]').click();
-      await popup.locator('.lb', { hasText: 'with evidence' }).waitFor();
+      // back on CMS/08: Fail, its evidence listed (the case line no longer says "with evidence")
+      await popup.locator('.lb', { hasText: 'CMS/08' }).locator('.pill', { hasText: 'Fail' }).waitFor();
+      await popup.locator('.file .name', { hasText: up.added.name }).waitFor();
       await popup.locator('.st button[data-value="Pass"]').click();
       await popup.locator('.ask', { hasText: 'Add a new screenshot or screen recording to mark it Pass.' }).waitFor();
       assert.equal(await popup.locator('.warn').count(), 0, 'no yellow box');
@@ -269,8 +291,7 @@ test('Test Run Extension end to end', { skip: !chromium && 'Playwright not found
       await rec.getByRole('button', { name: 'Choose what to record' }).click();
       await rec.getByRole('button', { name: '■ Stop' }).waitFor();
       // The popup while it records: Pause and Stop, half each, where Record was
-      await popup.locator('#find').fill('CMS/10');
-      await popup.locator('#find').press('Enter');
+      await findCase('CMS/10');
       const pause = popup.locator('.split [data-action=rec-pause]');
       const stop = popup.locator('.split [data-action=rec-stop]');
       await pause.waitFor();
@@ -312,11 +333,13 @@ test('Test Run Extension end to end', { skip: !chromium && 'Playwright not found
       await consolePage.locator('.nav [data-view=setup]').click();
       await consolePage.locator('[data-action=setup-part][data-part=media]').click();
       await consolePage.getByText('Limits for everyone').waitFor();
+      // the extension's footer: the longest recording that fits in 20 MB, 1080p first, then 720p
+      await popup.locator('.foot', { hasText: 'Video limit: 01m 07s' }).waitFor();
       await consolePage.locator('.seg [data-quality="720p"]').click();
       await consolePage.locator('.seg [data-quality="720p"][aria-pressed=true]').waitFor();
       await consolePage.locator('#mediaKeep option:checked', { hasText: '1 hr' }).waitFor({ state: 'attached' });
       await popup.reload();
-      await popup.getByText(/Video 720p · 30 fps/).first().waitFor();
+      await popup.locator('.foot', { hasText: 'Video limit: 01m 51s' }).waitFor();
 
       await consolePage.locator('.nav [data-view=summary]').click();
       const dl = consolePage.locator('main .report-tools [data-action=dl-menu]');

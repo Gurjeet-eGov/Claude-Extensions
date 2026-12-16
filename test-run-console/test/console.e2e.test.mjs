@@ -67,9 +67,14 @@ test('console end to end in a browser', { skip: !chromium && 'Playwright not fou
       await page.locator('.nav [data-view=run][aria-current=page]').waitFor();
       await page.locator('.path-title', { hasText: 'CSR Employee' }).waitFor();
       assert.ok(await page.locator('.case').count() >= 8);
+      assert.equal(await page.locator('[data-action=show][data-show=all]').getAttribute('aria-pressed'), 'true', 'Run opens on Test Status › All');
     });
 
     await t.test('P marks Pass, saved in the .xlsx file, and moves on', async () => {
+      // on To do, the next case is the next one not marked yet: CMS/05 and CMS/06 already have a result
+      await page.locator('[data-action=show][data-show=todo]').click();
+      await page.locator('[data-action=show][data-show=todo][aria-pressed=true]').waitFor();
+      assert.equal(await page.locator('.case', { hasText: 'CMS/05' }).count(), 0, 'a case with a result is not on To do');
       await page.locator('.case', { hasText: 'CMS/04' }).click();
       await page.locator('.detail').waitFor();
       await page.keyboard.press('p');
@@ -126,12 +131,15 @@ test('console end to end in a browser', { skip: !chromium && 'Playwright not fou
 
       await page.locator('.case', { hasText: 'CMS/10' }).click();
       await page.keyboard.press('e');
+      // no "What changed and why" field any more: an edit changes the case, never the cycle's comment
+      assert.equal(await page.locator('#ce_note').count(), 0, 'no note field');
+      const commentBefore = row(await disk(), 'CMS/10')[8];
       await page.locator('#ce_scenario').fill('Verify if the LME is able to resolve an assigned complaint, with or without a photo');
-      await page.locator('#ce_note').fill('Photo is optional from 2.20');
       await page.locator('[data-action=save-case]', { hasText: 'Save' }).click();
+      await page.locator('.toast', { hasText: 'Saved CMS/10 in the workbook.' }).waitFor();
       await eventually(async () => {
         const r = row(await disk(), 'CMS/10');
-        return r[1] === 'Verify if the LME is able to resolve an assigned complaint, with or without a photo' && r[8] === 'Updated: Photo is optional from 2.20';
+        return r[1] === 'Verify if the LME is able to resolve an assigned complaint, with or without a photo' && r[8] === commentBefore;
       });
       await page.locator('.case.sel', { hasText: 'with or without a photo' }).waitFor();
 
@@ -488,6 +496,10 @@ test('console end to end in a browser', { skip: !chromium && 'Playwright not fou
       await editor.locator('[data-tags$=":issue"]').fill('https://github.com/org/repo/issues/931');
       await editor.locator('[data-tags$=":issue"]').press('Enter');
       await editor.locator('.issue-chip', { hasText: '#931' }).waitFor();
+      // the link went into the tag: the next redraw (here, a dropdown opened and closed) doesn't bring it back
+      await editor.locator('.multi[data-dd$=":subFeature"] .multi-btn').click();
+      await page.keyboard.press('Escape');
+      assert.equal(await editor.locator('input[data-tags$=":issue"]').inputValue(), '', 'the issue field stays empty');
       await editor.locator('[data-action=add-here-save]', { hasText: 'Save' }).click();
       await page.locator('.toast', { hasText: 'Added to the workbook as CMS/' }).waitFor();
       await eventually(async () => (await disk()).some((r, i, all) => r[1] === 'Verify if the CSR sees a hint under the mobile number field' && r[2] === 'CSR Employee' && r[all[0].indexOf('Linked issue')] === '#931'));

@@ -364,6 +364,8 @@
   // Rendering
   // ---------------------------------------------------------------------------
 
+  /** True while render() replaces the page (see the 'change' listener). */
+  var redrawing = false;
   function render() {
     var app = $('app');
     if (!app) return;
@@ -371,7 +373,8 @@
     var focus = ae && ae.id ? { id: ae.id, start: ae.selectionStart, end: ae.selectionEnd } : null;
     S.wide = false;
     var b = body();
-    app.innerHTML = topbar() + '<main id="main"' + (S.wide ? ' class="wide"' : '') + '>' + b + '</main>' + readyBubble() + auLinkPopup();
+    redrawing = true;
+    try { app.innerHTML = topbar() + '<main id="main"' + (S.wide ? ' class="wide"' : '') + '>' + b + '</main>' + readyBubble() + auLinkPopup(); } finally { redrawing = false; }
     shareSelection();
     keepViewInUrl();
     var tb = document.querySelector('.topbar');
@@ -5672,6 +5675,10 @@
   document.addEventListener('change', function (e) {
     var el = e.target;
     if (el.hasAttribute('data-change')) { CHANGES[el.getAttribute('data-change')](el); return; }
+    // Chrome sends 'change' from a focused text field as a redraw takes it away, with the text it had.
+    // What was typed is already kept (the 'input' listener), and the code may have just cleared it
+    // (Enter turning a case-ID pattern or an issue link into a tag), so that old text is not kept again.
+    if (el.hasAttribute('data-bind') && redrawing) return;
     if (el.hasAttribute('data-bind')) { S.form[el.getAttribute('data-bind')] = el.type === 'checkbox' ? el.checked : el.value; return; }
     if (el.hasAttribute('data-setup')) {
       var k = el.getAttribute('data-setup');

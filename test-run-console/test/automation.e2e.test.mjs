@@ -39,7 +39,8 @@ test('Automation end to end in a browser', { skip: !chromium && 'Playwright not 
   const call = (fn, ...args) => req('POST', `/api/call/${fn}`, { book: BOOK, args });
   const boot = await call('api_bootstrap');
   await call('api_saveSetup', { tabs: boot.tabs.map((x) => ({ name: x.name, ...x.detected })) });
-  // an earlier run, so the run view has something to compare with: the first failing test passed then
+  // an earlier run, so the run view has something to compare with: the first failing test passed then.
+  // Pass rate counts skipped tests too: 3 of 5 then (60%), 2 of 5 in the fixture's run (40%).
   const earlier = readFileSync(FIXTURE, 'utf8').replace('2026-11-24T04:53:00.000Z', '2026-11-22T12:35:00.000Z').replace(/<failure message="assign[\s\S]*?<\/failure>/, '');
 
   const browser = await chromium.launch();
@@ -98,7 +99,7 @@ test('Automation end to end in a browser', { skip: !chromium && 'Playwright not 
       await page.getByRole('button', { name: 'Import Results', exact: true }).click();
       await toast('Imported 5 tests into CMS 2.20.1 › v2.12.');
       assert.equal(await page.locator('tbody tr', { has: page.locator('[data-action=au-open]') }).count(), 2);
-      await page.locator('.delta.bad', { hasText: '↓ from 75%' }).waitFor();
+      await page.locator('.delta.bad', { hasText: '↓ from 60%' }).waitFor();
     });
 
     await t.test('the run view: figures with the previous run, what changed, causes, a test with its masked message', async () => {
@@ -110,7 +111,7 @@ test('Automation end to end in a browser', { skip: !chromium && 'Playwright not 
       const order = await page.locator('.run-actions > button, .run-actions > .help-wrap > button').allTextContents();
       assert.deepEqual(order.map((x) => x.trim()), ['‹ Back', 'Change Cycle', 'Delete', '⤓ Download', '?']);
       assert.ok(await page.locator('.run-actions + .auto-head h2', { hasText: 'CMS Automation · 2 failed' }).count(), 'the row sits above the title');
-      await page.locator('.kpi', { hasText: 'pass rate' }).locator('.delta', { hasText: '↓ from 75%' }).waitFor();
+      await page.locator('.kpi', { hasText: '40%pass rate' }).locator('.delta', { hasText: '↓ from 60%' }).waitFor();
       await page.locator('.changed button', { hasText: 'new failures' }).locator('.v', { hasText: '1' }).waitFor();
       assert.equal(await page.locator('.cause').count(), 2);
       await page.locator('.cause-head', { hasText: 'Error: locator.click: Test timeout of {n}ms exceeded.' }).waitFor();
@@ -216,7 +217,7 @@ test('Summary › Automated, Auto badges on Run, and the published site unlockin
       await autoOn(page);
       await page.locator('.seg.same button', { hasText: 'Automated' }).click();
       await page.locator('h2', { hasText: 'Latest run · CMS Automation' }).waitFor();
-      await page.locator('.kpi', { hasText: 'pass rate' }).locator('.delta', { hasText: '↓ from 75%' }).waitFor();
+      await page.locator('.kpi', { hasText: 'pass rate' }).locator('.delta', { hasText: '↓ from 60%' }).waitFor();
       await page.locator('.changed button', { hasText: 'new failures' }).locator('.v', { hasText: '1' }).waitFor();
       assert.equal(await page.locator('.cause').count(), 2, 'the top 2 causes');
       assert.equal(await page.locator('[data-action=sum-open][aria-label^="Open the run"]').count(), 2, 'the runs kept for the cycle');
@@ -248,7 +249,13 @@ test('Summary › Automated, Auto badges on Run, and the published site unlockin
       const row = (id) => page.locator('.case', { has: page.locator('.cid', { hasText: new RegExp(`^${id}$`) }) });
       await row('CMS/01').locator('.pill.pass', { hasText: 'Auto ✓' }).waitFor();
       await row('CMS/02').locator('.pill.fail', { hasText: 'Auto ✗' }).waitFor();
-      assert.equal(await row('CMS/02').locator('.pill.fail[title="Latest automated result attached to this cycle"]').count(), 1);
+      // hovering the tag shows, read only, what the cycle's Automation column holds for the case
+      const tip = row('CMS/02').locator('.auto-wrap [role=tooltip]');
+      assert.equal(await tip.isVisible(), false, 'hidden until hovered');
+      await row('CMS/02').locator('.pill.fail').hover();
+      await tip.locator('.tip-title', { hasText: 'Automated test failed' }).waitFor();
+      assert.match(await tip.textContent(), /assign\.spec\.ts/, 'the failing test file, from the Automation column');
+      assert.equal(await row('CMS/02').locator('.pill.fail').getAttribute('aria-describedby'), await tip.getAttribute('id'), 'read out with the tag');
       assert.equal(await row('CMS/03').locator('.pill', { hasText: 'Auto' }).count(), 0, 'not named by any test');
     });
 
@@ -282,7 +289,7 @@ test('Summary › Automated, Auto badges on Run, and the published site unlockin
       /** What a guest sees: the figures, no top causes, Git Report or Open; Download and Print / PDF. */
       const guestView = async (g) => {
         await g.locator('h2', { hasText: 'Latest run · CMS Automation' }).waitFor();
-        await g.locator('.kpi', { hasText: 'pass rate' }).locator('.delta', { hasText: '↓ from 75%' }).waitFor();
+        await g.locator('.kpi', { hasText: 'pass rate' }).locator('.delta', { hasText: '↓ from 60%' }).waitFor();
         await g.locator('.changed .chg', { hasText: 'new failures' }).locator('.v', { hasText: '1' }).waitFor();
         await g.locator('p', { hasText: 'Manual cases also run by automation: 2 of 18 · automation passing on 1, failing on 1.' }).waitFor();
         assert.equal(await g.locator('h2', { hasText: 'Top failure causes' }).count(), 0, 'no top failure causes');
