@@ -3533,14 +3533,18 @@
 
     if (t.mode === 'quick') {
       if (a.tunnel.running || a.tunnel.reconnectIn != null) {
-        h += '<div class="row conn-status"><span class="pill ' + (a.tunnel.url ? 'pass' : 'other') + '">' + (a.tunnel.url ? 'Shared' : a.tunnel.reconnectIn != null ? 'Reconnecting' : 'Starting') + '</span>' +
-          '<span class="mono grow">' + esc(a.tunnel.url || (a.tunnel.reconnectIn != null ? 'trying again in ' + a.tunnel.reconnectIn + ' s' : 'opening the tunnel')) + '</span><button data-action="team-share" data-on="0">Stop Sharing</button></div>';
+        var tunState = a.tunnel.url ? 'Shared' : a.tunnel.reconnectIn != null ? 'Reconnecting' : a.tunnel.checking ? 'Checking' : 'Starting';
+        h += '<div class="row conn-status"><span class="pill ' + (a.tunnel.url ? 'pass' : 'other') + '">' + tunState + '</span>' +
+          '<span class="mono grow">' + esc(a.tunnel.url || (a.tunnel.reconnectIn != null ? 'trying again in ' + a.tunnel.reconnectIn + ' s' : a.tunnel.checking || 'opening the tunnel')) + '</span><button data-action="team-share" data-on="0">Stop Sharing</button></div>';
+        if (a.tunnel.checking && !a.tunnel.url) h += '<p class="small muted">Checking that this address reaches this host-server before it goes in invite links and the gist. This usually takes a few seconds.</p>';
       } else if (a.tunnel.available) {
         h += '<div class="row conn-status"><button class="primary" data-action="team-share" data-on="1">Start Sharing Over the Internet</button><span class="small muted">Opens a Cloudflare quick tunnel to this host-server.</span></div>';
       } else {
         h += '<div class="note info">Install <span class="mono">cloudflared</span> first: <span class="mono">brew install cloudflared</span>. Then press Start here, or run <span class="mono">npm run share</span>.</div>';
       }
       if (a.tunnel.error) h += '<div class="note ' + (a.tunnel.reconnectIn != null ? 'info' : 'bad') + '">' + esc(a.tunnel.error) + '</div>';
+      if (a.tunnel.unsure && a.tunnel.url) h += '<div class="note info">' + esc(a.tunnel.unsure) + '</div>';
+      if (a.tunnel.notice) h += '<div class="note info">' + esc(a.tunnel.notice) + '</div>';
 
       // Links that outlive the address: the summary line, the settings folded away
       var hc = r.checks.hosted;

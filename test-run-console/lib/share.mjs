@@ -10,7 +10,12 @@
 // the owner's `gh` login, through the GitHub client (lib/github.mjs: POST or
 // PATCH /gists). The hosted page (GitHub Pages) reads that gist, so invite
 // links keep working when the tunnel address changes.
+//
+// checkAddress(): does an address really reach this Test Run? (below)
 import { spawn } from 'node:child_process';
+import { promises as dns } from 'node:dns';
+import http from 'node:http';
+import https from 'node:https';
 import { findCommand, createGithub } from './github.mjs';
 
 export { findCommand }; // where it always was, for lib/publish.mjs and the server
@@ -56,6 +61,101 @@ export function startTunnel({ port, bin, name = '', url: fixed = '', timeoutMs =
     });
     const timer = setTimeout(() => finish(Object.assign(new Error(`cloudflared did not ${name ? 'connect' : 'give an address'} within ${Math.round(timeoutMs / 1000)} seconds. Check your internet connection.`), { code: 'TUNNEL_FAILED' })), timeoutMs);
   });
+}
+
+// ---------------------------------------------------------------------------
+// Does an address really reach this Test Run?
+//
+// cloudflared prints a quick tunnel's address before Cloudflare serves it, and
+// now and then a quick tunnel never goes live at all: its name never appears in
+// DNS while cloudflared keeps running. So the server asks for /api/status at the
+// address and compares the instance id with its own before it hands the address
+// out, and again every few minutes after.
+//
+// The name is looked up at trycloudflare.com's own name servers, not through
+// this computer's resolver: a resolver that is asked too early remembers "no
+// such name" for a minute, and teammates on the same network share it.
+
+const CHECK_ZONE = 'trycloudflare.com';
+let zoneServers = { at: 0, ips: [] };
+
+async function authoritativeServers() {
+  if (zoneServers.ips.length && Date.now() - zoneServers.at < 3600000) return zoneServers.ips;
+  const names = await dns.resolveNs(CHECK_ZONE);
+  const ips = (await Promise.all(names.slice(0, 4).map((n) => dns.resolve4(n).catch(() => [])))).flat();
+  if (!ips.length) throw Object.assign(new Error(`no name server for ${CHECK_ZONE}`), { code: 'NO_NS' });
+  zoneServers = { at: Date.now(), ips };
+  return ips;
+}
+
+/** IPv4 addresses for host. A quick tunnel's name is asked of its zone's own servers; anything else, of the system. */
+async function lookupHost(host) {
+  if (host === CHECK_ZONE || host.endsWith(`.${CHECK_ZONE}`)) {
+    try {
+      const r = new dns.Resolver({ timeout: 3000, tries: 1 });
+      r.setServers(await authoritativeServers());
+      return await r.resolve4(host);
+    } catch (e) {
+      if (e.code === 'ENOTFOUND' || e.code === 'ENODATA') throw e; // the zone's own answer: no such name yet
+      // Name servers out of reach (a network that allows only its own resolver): ask the system instead.
+    }
+  }
+  return (await dns.lookup(host, { all: true, family: 4 })).map((a) => a.address);
+}
+
+/** GET url's /api/status, connecting to ip. Resolves { status, body }. */
+function getStatus(url, ip, timeoutMs) {
+  const u = new URL('/api/status', url);
+  const mod = u.protocol === 'https:' ? https : http;
+  return new Promise((resolve, reject) => {
+    const req = mod.request(u, {
+      method: 'GET',
+      headers: { 'X-Test-Run': '1', 'cache-control': 'no-cache' },
+      timeout: timeoutMs,
+      lookup: ip ? (h, o, cb) => (o && o.all ? cb(null, [{ address: ip, family: 4 }]) : cb(null, ip, 4)) : undefined,
+    }, (res) => {
+      let body = '';
+      res.setEncoding('utf8');
+      res.on('data', (c) => { if (body.length < 65536) body += c; });
+      res.on('end', () => resolve({ status: res.statusCode, body }));
+      res.on('error', reject);
+    });
+    req.on('timeout', () => req.destroy(Object.assign(new Error('no answer in time'), { code: 'ETIMEDOUT' })));
+    req.on('error', reject);
+    req.end();
+  });
+}
+
+/**
+ * Does url reach the Test Run whose instance id is `instance`? Resolves
+ * { state, detail }:
+ *   ok       it does;
+ *   missing  the name does not exist (yet);
+ *   other    something else answers there (Cloudflare's "tunnel not found" page, another Test Run);
+ *   unknown  this computer could not tell (its own connection, a firewall, a time-out).
+ * Never rejects. lookup(host) can be given for tests.
+ */
+export async function checkAddress(url, instance, { timeoutMs = 8000, lookup = lookupHost } = {}) {
+  let u;
+  try { u = new URL(url); } catch { return { state: 'unknown', detail: 'not an address' }; }
+  let ip = '';
+  if (!/^(127\.|\[::1\]$|localhost$)/.test(u.hostname)) {
+    try {
+      const ips = await lookup(u.hostname);
+      if (!ips.length) return { state: 'missing', detail: `${u.hostname} has no address yet` };
+      ip = ips[0];
+    } catch (e) {
+      if (e.code === 'ENOTFOUND' || e.code === 'ENODATA') return { state: 'missing', detail: `${u.hostname} is not in DNS yet` };
+      return { state: 'unknown', detail: `DNS: ${e.code || e.message}` };
+    }
+  }
+  let r;
+  try { r = await getStatus(u, ip, timeoutMs); } catch (e) { return { state: 'unknown', detail: e.code || e.message }; }
+  let j = null;
+  try { j = JSON.parse(r.body); } catch { /* not Test Run */ }
+  if (j && j.app === 'test-run' && j.instance === instance) return { state: 'ok', detail: '' };
+  if (j && j.app === 'test-run') return { state: 'other', detail: 'another Test Run answers there' };
+  return { state: 'other', detail: `the address answers ${r.status}, not this host-server` };
 }
 
 /**

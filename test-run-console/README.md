@@ -137,6 +137,8 @@ Test Run only listens on your laptop, so a tunnel gives it an internet address. 
 **Quick tunnel.** `npm run share` (or **Start Sharing**) opens a free [Cloudflare quick tunnel](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/do-more-with-tunnels/trycloudflare/), with no account.
 
 - If it drops (sleep, a Wi-Fi change), Test Run opens it again by itself and says so in Setup.
+- A new address goes into invite links and the gist only once Test Run has seen it reach this host-server (Setup shows **Checking** meanwhile, usually a few seconds). Cloudflare now and then hands out an address that never goes live; Test Run then opens another tunnel.
+- Test Run checks the shared address every 2 minutes. If it stops answering while cloudflared keeps running, Test Run opens a new tunnel and says so in Setup.
 - Sharing also starts again when you restart Test Run (`npm start`), until you press **Stop Sharing**.
 - Each start gets a new address. For invite links to survive that, you need both:
   - **Hosted page:** this console on GitHub Pages, `https://<owner>.github.io/<repo>/test-run/`. Invite links open there. It holds no data; it only talks to your laptop. To put it there, once:
@@ -372,6 +374,7 @@ Then stop Test Run (Ctrl+C) and start it again. Testers reload Test Run Extensio
 | "This workbook is open in Excel." | Close it in Excel; results can't be saved while Excel has it. |
 | Known issues have no titles or states | Sign in to `gh` (`gh auth login`) on the host's computer, then **Refresh from GitHub**. |
 | Invite links stopped working after a restart | With a quick tunnel the address changes. Set up the hosted page and gist, or a fixed address: see [Sharing with your team](#sharing-with-your-team). |
+| The invite link says "Server offline" right after the host started sharing | Wait a minute and press **Try again**. A teammate's computer may have looked up the new address before Cloudflare had it, and it remembers "no such address" for about a minute. |
 | An invite link was shared by mistake | In Setup › Access › Users, **New Link** for that person (the old one stops working at once), or **Remove** them. |
 | Publishing fails | Publishing commits to the repository in this clone's `origin`, through `gh`. You need push rights there, or publish from your own fork. |
 | Test Run Extension can't reach Test Run | Is Test Run running? On the host's computer the extension uses `http://127.0.0.1:5178`; through an invite link, the host must be sharing. |

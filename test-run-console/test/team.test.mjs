@@ -10,6 +10,7 @@ import http from 'node:http';
 import { createServer } from '../server.mjs';
 import { buildSampleXlsx } from '../dev/sample-workbook.mjs';
 import { makeFakeCloudflared, makeFakeGh } from '../dev/fake-tools.mjs';
+import { checkAddress } from '../lib/share.mjs';
 import { inviteLink, normalizeTeam, addPerson, personForKey, isLocalRequest, mayCall, pagesUrlFromRemote, cleanUrl, cleanSuites, setRole, publicPeople, maySeeSuite, mayStartRuns } from '../lib/team.mjs';
 
 const BOOK = 'CMS Sign Off (sample).xlsx';
@@ -37,13 +38,17 @@ const until = async (fn, ms = 5000) => {
   }
 };
 
-async function start({ ghFail = false, cloudflared = {}, sheets: given, restartDelays } = {}) {
+/** The fake tunnel's addresses lead nowhere, so tests say what checking an address finds (by default: it reaches this Test Run). */
+const reaches = async () => ({ state: 'ok', detail: '' });
+
+async function start({ ghFail = false, cloudflared = {}, sheets: given, restartDelays, tunnelCheck = reaches, tunnelTimes } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'testrun-team-'));
   const sheets = given || join(dir, 'sheets');
   const tools = mkdtempSync(join(tmpdir(), 'testrun-tools-'));
   const cf = makeFakeCloudflared(tools, cloudflared);
   const gh = makeFakeGh(tools, { fail: ghFail });
-  const server = createServer({ sheetsDir: sheets, tunnelBin: cf.bin, ghPath: gh.bin, tailscaleBin: '/nope/tailscale', restartDelays });
+  const logs = [];
+  const server = createServer({ sheetsDir: sheets, tunnelBin: cf.bin, ghPath: gh.bin, tailscaleBin: '/nope/tailscale', restartDelays, tunnelCheck, tunnelTimes, log: (m) => logs.push(m) });
   if (!given) writeFileSync(join(sheets, BOOK), await buildSampleXlsx());
   const base = await server.listenOn(0);
   const port = new URL(base).port;
@@ -77,7 +82,7 @@ async function start({ ghFail = false, cloudflared = {}, sheets: given, restartD
   }
   // A fixed address that reaches this very server (so "Check" works without the internet).
   const fixed = base.replace(/\/$/, '');
-  return { server, base, fixed, sheets, remote, local, call, cf, gh, close: () => server.close() };
+  return { server, base, fixed, sheets, remote, local, call, cf, gh, logs, close: () => server.close() };
 }
 
 const keyOf = (link) => new URLSearchParams(link.split('#')[1]).get('join');
@@ -401,6 +406,93 @@ test('a dropped tunnel comes back by itself with its new address in the gist; sh
     s2 = await start({ sheets: s.sheets });
     assert.equal(s2.server.share.wanted(), true, 'a restarted Test Run shares again');
   } finally { s.close(); if (s2) s2.close(); }
+});
+
+const gistUrls = (s) => (existsSync(s.gh.log) ? readFileSync(s.gh.log, 'utf8').trim().split('\n').filter(Boolean).map((l) => JSON.parse(l)).filter((g) => g.body && g.body.files).map((g) => JSON.parse(g.body.files['test-run.json'].content).url) : []);
+
+test('a quick tunnel address goes in links and the gist only once it reaches this host-server; one that never does is replaced', async () => {
+  const urls = ['https://never-live.trycloudflare.com', 'https://second-try.trycloudflare.com'];
+  const asked = [];
+  const tunnelCheck = async (url, instance) => {
+    asked.push([url, instance]);
+    return url === urls[0] ? { state: 'missing', detail: 'never-live.trycloudflare.com is not in DNS yet' } : { state: 'ok', detail: '' };
+  };
+  const s = await start({ cloudflared: { urls }, restartDelays: [100], tunnelCheck, tunnelTimes: { waitMs: 800, everyMs: 50 } });
+  try {
+    await s.local('POST', '/api/team', { enabled: true, publish: true });
+    const pending = s.local('POST', '/api/team/share', { on: true });
+    const checking = await until(async () => { const t = await s.local('GET', '/api/team'); return t.address.tunnel.checking === urls[0] && t; });
+    assert.deepEqual([checking.address.tunnel.url, checking.address.effective, checking.canInvite], ['', '', false], 'not handed out while it is being checked');
+    assert.equal(checking.address.tunnel.running, true);
+    assert.deepEqual(gistUrls(s), [], 'nor written to the gist');
+    const early = await s.local('POST', '/api/team/people', { name: 'Too early', role: 'tester' });
+    assert.equal(early.code, 'NO_ADDRESS', 'no invite link for an address not seen to work');
+    await pending;
+    const back = await until(async () => { const t = await s.local('GET', '/api/team'); return t.address.tunnel.url === urls[1] && gistUrls(s).length === 1 && t; });
+    assert.equal(back.address.tunnel.checking, '');
+    assert.deepEqual(gistUrls(s), [urls[1]], 'only the address that works reaches the gist');
+    assert.ok(asked.every(([, id]) => /^[0-9a-f]{16}$/.test(id)) && new Set(asked.map(([, id]) => id)).size === 1, 'checked against this Test Run\'s own instance id');
+    assert.ok(s.logs.some((m) => /never-live\.trycloudflare\.com, but it did not reach this host-server within 1 seconds \(never-live\.trycloudflare\.com is not in DNS yet\)\. Trying a new tunnel/.test(m)), s.logs.join('\n'));
+    assert.equal(readFileSync(s.cf.log, 'utf8').trim().split('\n').length, 2, 'a second tunnel was opened');
+  } finally { s.close(); }
+});
+
+test('an address this host-server cannot check at all is shared anyway, and says so', async () => {
+  const s = await start({ tunnelCheck: async () => ({ state: 'unknown', detail: 'ECONNRESET' }), tunnelTimes: { unsureMs: 150, waitMs: 5000, everyMs: 30 } });
+  try {
+    await s.local('POST', '/api/team', { enabled: true, publish: true });
+    const on = await s.local('POST', '/api/team/share', { on: true });
+    assert.equal(on.address.tunnel.url, s.cf.url);
+    assert.match(on.address.tunnel.unsure, /could not check that the address reaches it \(ECONNRESET\), so it is shared unchecked/);
+    assert.deepEqual(gistUrls(s), [s.cf.url]);
+  } finally { s.close(); }
+});
+
+test('a shared address that stops reaching this host-server is replaced, while cloudflared keeps running', async () => {
+  const urls = ['https://went-dark.trycloudflare.com', 'https://fresh-one.trycloudflare.com'];
+  let first = 'ok';
+  const tunnelCheck = async (url) => (url === urls[0] ? { state: first, detail: first === 'other' ? 'the address answers 530, not this host-server' : first === 'unknown' ? 'ETIMEDOUT' : '' } : { state: 'ok', detail: '' });
+  const s = await start({ cloudflared: { urls }, restartDelays: [50], tunnelCheck, tunnelTimes: { watchMs: 60, recheckMs: 30, everyMs: 20 } });
+  try {
+    await s.local('POST', '/api/team', { enabled: true, publish: true });
+    const on = await s.local('POST', '/api/team/share', { on: true });
+    assert.equal(on.address.tunnel.url, urls[0]);
+    first = 'unknown'; // this computer's own connection hiccups: nothing is replaced
+    await new Promise((r) => setTimeout(r, 400));
+    assert.equal((await s.local('GET', '/api/team')).address.tunnel.url, urls[0], 'a check that cannot tell does not replace the tunnel');
+    first = 'other'; // Cloudflare stops serving it
+    const back = await until(async () => { const t = await s.local('GET', '/api/team'); return t.address.tunnel.url === urls[1] && gistUrls(s).length === 2 && t; });
+    assert.deepEqual(gistUrls(s), urls, 'the gist follows the new address');
+    assert.match(back.address.tunnel.notice, /the address went-dark\.trycloudflare\.com stopped reaching this host-server \(the address answers 530, not this host-server\), so Test Run opened a new tunnel\./);
+    const off = await s.local('POST', '/api/team/share', { on: false });
+    assert.deepEqual([off.address.tunnel.notice, off.address.tunnel.running], ['', false], 'Stop clears it');
+  } finally { s.close(); }
+});
+
+test('checking an address: this Test Run, another one, a Cloudflare error page, no such name, no answer', async () => {
+  const srv = http.createServer((req, res) => {
+    if (req.url !== '/api/status' || req.headers['x-test-run'] !== '1') { res.writeHead(404); res.end(); return; }
+    const host = req.headers.host.split(':')[0];
+    if (host === 'error.example') { res.writeHead(530, { 'content-type': 'text/html' }); res.end('<h1>Error 1033</h1>'); return; }
+    res.writeHead(200, { 'content-type': 'application/json' });
+    res.end(JSON.stringify({ ok: true, app: 'test-run', instance: host === 'other.example' ? 'beef' : 'abc123' }));
+  });
+  await new Promise((r) => srv.listen(0, '127.0.0.1', r));
+  const port = srv.address().port;
+  const lookup = async (h) => {
+    if (h.endsWith('.trycloudflare.com')) throw Object.assign(new Error('queryA ENOTFOUND'), { code: 'ENOTFOUND' });
+    if (h === 'slow.example') throw Object.assign(new Error('queryA ETIMEOUT'), { code: 'ETIMEOUT' });
+    return ['127.0.0.1'];
+  };
+  try {
+    assert.deepEqual(await checkAddress(`http://127.0.0.1:${port}`, 'abc123'), { state: 'ok', detail: '' });
+    assert.equal((await checkAddress(`http://ours.example:${port}`, 'abc123', { lookup })).state, 'ok', 'connects where the lookup says');
+    assert.deepEqual(await checkAddress(`http://other.example:${port}`, 'abc123', { lookup }), { state: 'other', detail: 'another Test Run answers there' });
+    assert.deepEqual(await checkAddress(`http://error.example:${port}`, 'abc123', { lookup }), { state: 'other', detail: 'the address answers 530, not this host-server' });
+    assert.deepEqual(await checkAddress('https://not-yet.trycloudflare.com', 'abc123', { lookup }), { state: 'missing', detail: 'not-yet.trycloudflare.com is not in DNS yet' });
+    assert.deepEqual(await checkAddress('https://slow.example', 'abc123', { lookup }), { state: 'unknown', detail: 'DNS: ETIMEOUT' });
+  } finally { srv.close(); }
+  assert.equal((await checkAddress(`http://127.0.0.1:${port}`, 'abc123')).state, 'unknown', 'nothing listening: cannot tell');
 });
 
 test('a fixed address through a Cloudflare named tunnel: Test Run runs it', async () => {

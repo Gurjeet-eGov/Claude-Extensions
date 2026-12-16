@@ -22,7 +22,7 @@ import { XSheetsApi, XBook } from './lib/xlsx-book.mjs';
 import { Library } from './lib/books.mjs';
 import { createMemoryStore } from './lib/store.mjs';
 import { normalizeTeam, personForKey, addPerson, rotateKey, publicPeople, newAdminKey, publicAdmin, inviteLink, isLocalRequest, bearer, mayCall, cleanUrl, cleanTunnelName, pagesUrlFromRemote, cleanBooks, cleanSuites, setRole, MODES } from './lib/team.mjs';
-import { startTunnel, publishAddress, findCommand } from './lib/share.mjs';
+import { startTunnel, publishAddress, findCommand, checkAddress } from './lib/share.mjs';
 import { githubIssue, isGithubIssue } from './lib/issues.mjs';
 import { publishFiles, readRemoteFile, readRef, dispatchWorkflow, repoFromRemote, repoInfo, ghCommand, slugFor, newPublishId } from './lib/publish.mjs';
 import { isWorkbookName } from './lib/books.mjs';
@@ -165,7 +165,7 @@ function tailscaleUrl(bin) {
 // site. publishPrefix and publishedDir are where published data was kept before that branch (the
 // default branch's test-run-console/published/, and this checkout's copy of it), read until the
 // branch exists. cloneDir is the clone whose copy of the data branch "Start from the published data" reads.
-export function createServer({ sheetsDir = join(ROOT, 'sheets'), tunnelBin, ghPath, tailscaleBin, restartDelays = [2000, 5000, 15000, 30000, 60000, 120000, 300000], publishedDir = join(ROOT, 'published'), repo: repoOverride, publishPrefix, dataBranch = 'test-run-data', dataPrefix = '', pagesWorkflow = 'test-run-pages.yml', cloneDir = ROOT, log = () => {}, github, automationPollMs, automationFindTimeoutMs } = {}) {
+export function createServer({ sheetsDir = join(ROOT, 'sheets'), tunnelBin, ghPath, tailscaleBin, restartDelays = [2000, 5000, 15000, 30000, 60000, 120000, 300000], publishedDir = join(ROOT, 'published'), repo: repoOverride, publishPrefix, dataBranch = 'test-run-data', dataPrefix = '', pagesWorkflow = 'test-run-pages.yml', cloneDir = ROOT, log = () => {}, github, automationPollMs, automationFindTimeoutMs, tunnelCheck = checkAddress, tunnelTimes = {} } = {}) {
   const INSTANCE = randomBytes(8).toString('hex'); // tells "this Test Run" apart when checking an address
   mkdirSync(sheetsDir, { recursive: true });
   const lib = new Library(sheetsDir);
@@ -305,7 +305,11 @@ export function createServer({ sheetsDir = join(ROOT, 'sheets'), tunnelBin, ghPa
   // How teammates reach the laptop. mode 'quick': a Cloudflare quick tunnel, new address on
   // every start (kept findable through the gist and the hosted page). mode 'fixed': an address
   // that stays the same, served by the owner's own tunnel or by a named tunnel Test Run runs.
-  const tunnel = { running: false, url: '', error: '', stop: null, kind: '', gen: 0, retries: 0, restartTimer: null, restartAt: 0, startedAt: 0 };
+  const tunnel = { running: false, url: '', error: '', stop: null, kind: '', gen: 0, retries: 0, restartTimer: null, restartAt: 0, startedAt: 0, checking: '', unsure: '', notice: '', watchTimer: null, misses: 0 };
+  // A quick tunnel's address is checked before it is handed out, then watched: waitMs to see it
+  // reach this host-server, unsureMs when this computer cannot check at all, everyMs between tries,
+  // watchMs between checks once shared, recheckMs after a check that failed.
+  const TT = { waitMs: 90000, unsureMs: 30000, everyMs: 3000, watchMs: 120000, recheckMs: 15000, ...tunnelTimes };
   const mode = () => app.team.mode;
   const address = () => (mode() === 'fixed' ? app.team.fixedUrl : tunnel.url) || '';
   const checks = { hosted: null, fixed: null }; // { url, ok, message, at }
@@ -330,7 +334,7 @@ export function createServer({ sheetsDir = join(ROOT, 'sheets'), tunnelBin, ghPa
       team: { enabled: t.enabled, mode: t.mode, sharing: t.sharing, fixedUrl: t.fixedUrl, tunnelName: t.tunnelName, hostedUrl: t.hostedUrl, publish: t.publish, gist: t.gist, publishedAt: t.publishedAt, publishedUrl: t.publishedUrl, publishError: t.publishError },
       address: {
         effective: address(),
-        tunnel: { running: tunnel.running, url: tunnel.url, error: tunnel.error, kind: tunnel.kind, reconnectIn: tunnel.restartTimer ? Math.max(0, Math.round((tunnel.restartAt - Date.now()) / 1000)) : null, available: !!findCommand('cloudflared', tunnelBin) },
+        tunnel: { running: tunnel.running, url: tunnel.url, checking: tunnel.checking, unsure: tunnel.unsure, notice: tunnel.notice, error: tunnel.error, kind: tunnel.kind, reconnectIn: tunnel.restartTimer ? Math.max(0, Math.round((tunnel.restartAt - Date.now()) / 1000)) : null, available: !!findCommand('cloudflared', tunnelBin) },
       },
       checks: { hosted: fresh(checks.hosted, t.hostedUrl), fixed: fresh(checks.fixed, t.fixedUrl) },
       suggest: { hostedUrl: pagesUrlFromRemote(gitRemote()), tailscaleUrl: tailscaleUrl(tailscaleBin), port: server.address() ? server.address().port : 5178 },
@@ -413,7 +417,9 @@ export function createServer({ sheetsDir = join(ROOT, 'sheets'), tunnelBin, ghPa
   /** cloudflared exited by itself (sleep, a network change, too many failed reconnects): start it again. */
   function tunnelDropped(gen, code) {
     if (gen !== tunnel.gen) return; // stopped on purpose
-    Object.assign(tunnel, { running: false, url: mode() === 'fixed' ? tunnel.url : '', stop: null });
+    tunnel.gen++; // ends a check or watch of the tunnel that dropped
+    clearTimeout(tunnel.watchTimer);
+    Object.assign(tunnel, { running: false, url: mode() === 'fixed' ? tunnel.url : '', stop: null, checking: '', watchTimer: null, misses: 0 });
     if (!app.team.enabled || !app.team.sharing) { tunnel.error = ''; return; }
     if (Date.now() - tunnel.startedAt > 120000) tunnel.retries = 0; // it had been up a while: retry quickly
     tunnel.error = `The tunnel dropped (cloudflared exited${code != null ? ` with code ${code}` : ''}). Reconnecting by itself.`;
@@ -436,12 +442,24 @@ export function createServer({ sheetsDir = join(ROOT, 'sheets'), tunnelBin, ghPa
     }
     if (named && !t.fixedUrl) { tunnel.error = 'Enter the fixed address your named tunnel serves first.'; return; }
     const gen = ++tunnel.gen;
-    Object.assign(tunnel, { running: true, error: '', kind: named ? 'named' : 'quick' });
+    Object.assign(tunnel, { running: true, error: '', checking: '', unsure: '', kind: named ? 'named' : 'quick' });
     try {
       const r = await startTunnel({ port: server.address().port, bin: tunnelBin, name: named ? t.tunnelName : '', url: named ? t.fixedUrl : '', onExit: (code) => tunnelDropped(gen, code) });
       if (gen !== tunnel.gen) { r.stop(); return; } // stopped while it was starting
-      Object.assign(tunnel, { url: r.url, stop: r.stop, startedAt: Date.now(), error: '' });
+      Object.assign(tunnel, { stop: r.stop, startedAt: Date.now(), error: '' });
+      if (!named) {
+        // cloudflared prints the address before Cloudflare serves it, and now and then it never
+        // does: hand it out (links, the gist) only once it is seen to reach this host-server.
+        tunnel.checking = r.url;
+        const v = await waitUntilReachable(r.url, gen);
+        if (gen !== tunnel.gen) return; // stopped or dropped meanwhile
+        tunnel.checking = '';
+        if (v.state !== 'ok' && v.state !== 'unknown') { deadAddress(r.url, v); return; }
+        tunnel.unsure = v.state === 'unknown' ? `This host-server could not check that the address reaches it (${v.detail}), so it is shared unchecked.` : '';
+      }
+      tunnel.url = r.url;
       await publish();
+      if (!named && gen === tunnel.gen) watchTunnel(gen);
     } catch (e) {
       if (gen !== tunnel.gen) return;
       Object.assign(tunnel, { running: false, url: '', stop: null, error: e.message });
@@ -452,14 +470,80 @@ export function createServer({ sheetsDir = join(ROOT, 'sheets'), tunnelBin, ghPa
     }
   }
 
+  const host = (url) => { try { return new URL(url).host; } catch { return url; } };
+  const pause = (ms) => new Promise((r) => setTimeout(r, ms));
+
+  /**
+   * Ask the address for this Test Run until it answers, for up to TT.waitMs (TT.unsureMs while
+   * this computer cannot check at all). Resolves the last check: { state, detail }; state
+   * 'stopped' when the tunnel was stopped or dropped meanwhile.
+   */
+  async function waitUntilReachable(url, gen) {
+    const started = Date.now();
+    let sure = false;
+    for (;;) {
+      const v = await tunnelCheck(url, INSTANCE).catch((e) => ({ state: 'unknown', detail: e.message }));
+      if (gen !== tunnel.gen) return { state: 'stopped' };
+      if (v.state === 'ok') return v;
+      if (v.state !== 'unknown') sure = true;
+      const spent = Date.now() - started;
+      if (spent >= TT.waitMs || (!sure && spent >= TT.unsureMs)) return v;
+      await pause(TT.everyMs);
+      if (gen !== tunnel.gen) return { state: 'stopped' };
+    }
+  }
+
+  /** The new address never reached this host-server: drop that tunnel and open another. */
+  function deadAddress(url, v) {
+    const stop = tunnel.stop;
+    tunnel.gen++; // its exit is not a drop
+    Object.assign(tunnel, { running: false, url: '', stop: null, checking: '' });
+    if (stop) stop();
+    if (!app.team.enabled || !app.team.sharing) return;
+    scheduleRestart();
+    tunnel.error = `Cloudflare gave the address ${host(url)}, but it did not reach this host-server within ${Math.round(TT.waitMs / 1000)} seconds (${v.detail}). Trying a new tunnel in ${Math.round((tunnel.restartAt - Date.now()) / 1000)} s.`;
+    log(`Test Run: ${tunnel.error}`);
+  }
+
+  /** Once shared, check the address every TT.watchMs; two failed checks in a row open a new tunnel. */
+  function watchTunnel(gen) {
+    clearTimeout(tunnel.watchTimer);
+    tunnel.watchTimer = setTimeout(async () => {
+      tunnel.watchTimer = null;
+      if (gen !== tunnel.gen || !tunnel.url) return;
+      const v = await tunnelCheck(tunnel.url, INSTANCE).catch((e) => ({ state: 'unknown', detail: e.message }));
+      if (gen !== tunnel.gen) return;
+      if (v.state === 'ok') tunnel.misses = 0;
+      else if (v.state !== 'unknown' && ++tunnel.misses >= 2) { lostAddress(v); return; }
+      // unknown: this computer could not check (its own connection); a real drop ends cloudflared
+      watchTunnel(gen);
+    }, tunnel.misses ? TT.recheckMs : TT.watchMs);
+    if (tunnel.watchTimer.unref) tunnel.watchTimer.unref();
+  }
+
+  /** The shared address stopped reaching this host-server while cloudflared kept running. */
+  function lostAddress(v) {
+    const url = tunnel.url;
+    const stop = tunnel.stop;
+    tunnel.gen++; // its exit is not a drop
+    if (Date.now() - tunnel.startedAt > 120000) tunnel.retries = 0;
+    Object.assign(tunnel, { running: false, url: '', stop: null, misses: 0 });
+    if (stop) stop();
+    tunnel.notice = `${stamp()}: the address ${host(url)} stopped reaching this host-server (${v.detail}), so Test Run opened a new tunnel.`;
+    log(`Test Run: ${tunnel.notice}`);
+    startSharing();
+  }
+
   /** Stop the tunnel. forget: also stop starting it with Test Run (the owner pressed Stop). */
   function stopSharing({ forget = true } = {}) {
     tunnel.gen++;
     clearTimeout(tunnel.restartTimer);
     tunnel.restartTimer = null;
+    clearTimeout(tunnel.watchTimer);
+    tunnel.watchTimer = null;
     tunnel.retries = 0;
     const stop = tunnel.stop;
-    Object.assign(tunnel, { running: false, url: '', stop: null, error: '', kind: '' });
+    Object.assign(tunnel, { running: false, url: '', stop: null, error: '', kind: '', checking: '', unsure: '', notice: '', misses: 0 });
     if (stop) stop();
     if (forget && app.team.sharing) { app.team.sharing = false; saveApp(); }
   }
@@ -504,7 +588,11 @@ export function createServer({ sheetsDir = join(ROOT, 'sheets'), tunnelBin, ghPa
     }
     if (path === '/api/team/share') {
       if (body.on && !t.enabled) { t.enabled = true; saveApp(); }
-      if (body.on) { await startSharing(); if (t.mode === 'fixed') await checkFixed(); } else stopSharing();
+      if (body.on) {
+        // Wait for the tunnel and its check up to 20 s; the page keeps asking while it is still checking.
+        await Promise.race([startSharing(), new Promise((r) => { const w = setTimeout(r, 20000); if (w.unref) w.unref(); })]);
+        if (t.mode === 'fixed') await checkFixed();
+      } else stopSharing();
       return teamInfo();
     }
     // A link is shown once, so make one only when it can find this laptop.
