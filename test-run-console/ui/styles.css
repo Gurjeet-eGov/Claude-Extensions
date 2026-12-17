@@ -635,6 +635,12 @@ button.dd-free { color: var(--accent); font-weight: 600; }
 .dd-hint { color: var(--muted); font-size: 12px; }
 .dd-label { font-weight: inherit; }
 .dd-none { padding: 4px 6px; }
+/* a thin line between groups of options (sep: true) */
+.dd-sep { border-top: 1px solid var(--border); margin: 4px 2px; flex: none; }
+/* Run › Test Status: each count at the right, as on the filter pills; every entry in view (Duplicate is last) */
+.dd-status label.check > span { display: flex; flex: 1; align-items: baseline; gap: 8px; min-width: 0; }
+.dd-status .dd-hint { margin-left: auto; }
+.dd-status .dd-list { max-height: min(70vh, 560px); }
 /* a dropdown with its name inside, before the value (Workbook, Test cycle at the top) */
 .dd-prefix { flex: none; font-size: 12px; font-weight: 700; color: var(--accent); white-space: nowrap; display: inline-flex; align-items: center; gap: 5px; }
 .dd-prefix .n { min-width: 18px; padding: 0 5px; border-radius: 9px; font-size: 11px; line-height: 18px; text-align: center; background: var(--accent-weak); color: var(--accent); font-weight: 700; }

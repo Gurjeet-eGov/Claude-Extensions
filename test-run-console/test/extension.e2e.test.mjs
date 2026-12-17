@@ -8,6 +8,7 @@
 // from the extension's own page.
 // Skipped when Playwright is not installed.
 import test from 'node:test';
+import { showOnly } from './helpers/run-filters.mjs';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { existsSync, mkdtempSync, writeFileSync, readFileSync } from 'node:fs';
@@ -221,7 +222,7 @@ test('Test Run Extension end to end', { skip: !chromium && 'Playwright not found
       consolePage = opened;
       await consolePage.waitForLoadState();
       assert.match(consolePage.url(), /^http:\/\/127\.0\.0\.1:\d+\/\?view=run$/);
-      await consolePage.locator('[data-action=show][data-show=all]').click();
+      await showOnly(consolePage);
       await consolePage.locator('.case', { hasText: 'CMS/07' }).click();
       popup = await ctx.newPage();
       await popup.goto(popupUrl);
@@ -322,7 +323,7 @@ test('Test Run Extension end to end', { skip: !chromium && 'Playwright not found
       await rec.close();
       // Run in Test Run shows both, each with View and Remove
       await consolePage.reload();
-      await consolePage.locator('[data-action=show][data-show=all]').click();
+      await showOnly(consolePage);
       await consolePage.locator('.case', { hasText: 'CMS/10' }).click();
       await consolePage.locator('.evidence-row', { hasText: 'Screenshot for Pass:' }).locator('.mono', { hasText: shotUp.added.name }).waitFor();
       await consolePage.locator('.evidence-row', { hasText: 'Recording for Pass:' }).locator('.mono', { hasText: c.evidence.video.name }).waitFor();

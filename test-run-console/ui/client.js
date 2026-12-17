@@ -26,7 +26,7 @@
     byKey: {},
     view: 'run',
     loading: true,
-    filters: { show: 'all', tiers: [], type: [], search: '' }, // Run opens on Test Status › All; type: the test types ticked, none = all
+    filters: { status: [], tiers: [], type: [], search: '' }, // status, type: what is ticked in Test Status and Test Type, none = all (Run opens on All)
     keep: {},
     collapsed: {},
     selected: null,
@@ -945,10 +945,11 @@
   var RESET_ICON = '<svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="M13.25 8.5A5.25 5.25 0 1 1 11.7 4.3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="M12.2 1.5v3.3H8.9" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   var CHEVRON = '<svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 
-  /** Where a dropdown keeps its choice: S.form[bind], or the Test Type filter. */
-  function ddGet(bind) { return bind === 'filter:type' ? S.filters.type : S.form[bind]; }
+  /** Where a dropdown keeps its choice: S.form[bind], or Run's Test Type and Test Status filters. */
+  function ddGet(bind) { return bind === 'filter:type' ? S.filters.type : bind === 'filter:status' ? S.filters.status : S.form[bind]; }
   function ddSet(bind, v) {
     if (bind === 'filter:type') { S.filters.type = v; S.keep = {}; return; }
+    if (bind === 'filter:status') { S.filters.status = v; S.keep = {}; return; }
     S.form[bind] = v;
     var au = /^au:(\w+):(book|tab)$/.exec(bind); // Automation's attach pickers: a new workbook or test suite resets what follows it
     if (au) auPicked(au[1], au[2]);
@@ -964,6 +965,7 @@
    *      label (its name when no <label for> can carry it, e.g. in a table row: read out before the value),
    *      clearable (single: the list starts with "None", which empties the value; the field then reads "None"),
    *      noTags (multiple: no removable tags under the field; the checkboxes are the only way) }
+   * An option may carry sep: true (a thin line above it, between groups) and hint (muted text after its label).
    * The search box shows from 9 options up, and always where a new value may be typed (free).
    */
   function dropdown(o) {
@@ -993,10 +995,11 @@
       }
       h += hits.map(function (x) {
         var on = multi ? picked.indexOf(x.value) >= 0 : x.value === picked;
+        var sep = x.sep && !q ? '<div class="dd-sep" aria-hidden="true"></div>' : '';
         var body = '<span class="dd-label">' + esc(x.label) + '</span>' + (x.hint ? ' <span class="dd-hint">' + esc(x.hint) + '</span>' : '');
-        return multi
+        return sep + (multi
           ? '<label class="check dd-opt"><input type="checkbox" data-action="dd-toggle" data-dd="' + dd + '" data-value="' + esc(x.value) + '"' + (on ? ' checked' : '') + '> <span>' + body + '</span></label>'
-          : '<button type="button" class="dd-opt dd-item' + (on ? ' on' : '') + '" role="option" aria-selected="' + on + '" data-action="dd-pick" data-dd="' + dd + '"' + (o.change ? ' data-change-to="' + esc(o.change) + '"' : '') + ' data-value="' + esc(x.value) + '">' + body + '</button>';
+          : '<button type="button" class="dd-opt dd-item' + (on ? ' on' : '') + '" role="option" aria-selected="' + on + '" data-action="dd-pick" data-dd="' + dd + '"' + (o.change ? ' data-change-to="' + esc(o.change) + '"' : '') + ' data-value="' + esc(x.value) + '">' + body + '</button>');
       }).join('');
       var typed = String(S.ddQ || '').trim();
       var exact = opts.some(function (x) { return x.label.toLowerCase() === q; });
@@ -1047,14 +1050,49 @@
     return out;
   }
 
+  // Run › Test Status: what the status column holds in this cycle, like Excel's own column filter.
+  // Ticks are keys: '~todo', '~deprecated', '~duplicate', or 's:' and the status, lower case with
+  // spaces collapsed, so "partly verified " counts as "Partly Verified" (different words stay apart).
+  function statusKey(v) { return String(v == null ? '' : v).trim().replace(/\s+/g, ' ').toLowerCase(); }
+  function caseStatus(c) { var m = S.model; return m && m.cycleIdx >= 0 ? c.statuses[m.cycleIdx] : ''; }
+  function retiredAs(c) { return !c.retired ? '' : c.retired.kind === 'duplicate' ? 'duplicate' : 'deprecated'; } // struck out counts as deprecated
+
+  /** Does case c match one ticked entry of Test Status? */
+  function statusTick(c, t) {
+    if (t === '~deprecated' || t === '~duplicate') return retiredAs(c) === t.slice(1);
+    if (c.retired) return false;
+    if (t === '~todo') return !statusKey(caseStatus(c));
+    return t === 's:' + statusKey(caseStatus(c));
+  }
+
+  /**
+   * Test Status's list: To do; the status buttons (the column's dropdown in Excel); any other value
+   * typed in this cycle's cells, in order of first use; Deprecated; Duplicate. Each with its count.
+   */
+  function statusFilterOptions() {
+    var m = S.model;
+    var live = liveCases();
+    var n = function (t) { return m.cases.filter(function (c) { return statusTick(c, t); }).length; };
+    var out = [{ value: '~todo', label: 'To do' }];
+    var seen = {};
+    m.statusOptions.forEach(function (o, i) {
+      var k = statusKey(o.value);
+      if (k && !seen[k]) { seen[k] = true; out.push({ value: 's:' + k, label: o.value, sep: i === 0 }); }
+    });
+    live.forEach(function (c) {
+      var v = String(caseStatus(c) || '').trim().replace(/\s+/g, ' ');
+      var k = statusKey(v);
+      if (k && !seen[k]) { seen[k] = true; out.push({ value: 's:' + k, label: v, sep: !m.statusOptions.length && out.length === 1 }); }
+    });
+    out.push({ value: '~deprecated', label: 'Deprecated', sep: true }, { value: '~duplicate', label: 'Duplicate' });
+    out.forEach(function (o) { o.hint = String(n(o.value)); });
+    return out;
+  }
+
   function passes(c, ignoreTier) {
     var f = S.filters;
     if (S.keep[c.key]) return true;
-    if (f.show === 'retired') { if (!c.retired) return false; }
-    else if (c.retired && f.show !== 'all') return false;
-    var k = clsOf(c);
-    if (f.show === 'todo' && k !== 'none') return false;
-    if (f.show === 'failed' && k !== 'fail') return false;
+    if (f.status.length && !f.status.some(function (t) { return statusTick(c, t); })) return false;
     if (!ignoreTier && f.tiers.length && f.tiers.indexOf(c.tier) < 0) return false;
     if (f.type.length && f.type.indexOf(c.testType) < 0) return false;
     var q = f.search.trim().toLowerCase();
@@ -1108,17 +1146,15 @@
     if (!m.cycles.length) return noCycle(); // no test cases, nothing to mark
     var f = S.filters;
     var types = distinct('testType');
-    var nRetired = m.cases.length - liveCases().length;
-    var counts = TR.counts(liveCases().map(clsOf));
-    var showN = { todo: counts.none, failed: counts.fail, all: liveCases().length, retired: nRetired };
+    var statusOpts = statusFilterOptions();
+    // another suite or cycle: keep the ticks it has too, drop the rest
+    f.status = f.status.filter(function (t) { return statusOpts.some(function (o) { return o.value === t; }); });
     // Left: the filters, in view while scrolling. Right of the list: collapse, expand, help.
     var rail = '<div class="rail-group"><label class="rail-title" for="search">Search</label><input type="search" id="search" placeholder="ID, scenario, feature  ( / )" value="' + esc(f.search) + '"></div>' +
-      '<div class="rail-group" role="group" aria-label="Test status"><span class="rail-title">Test Status</span>' +
-      ['all', 'todo', 'failed'].concat(nRetired || f.show === 'retired' ? ['retired'] : []).map(function (s) {
-        var label = { todo: 'To do', failed: 'Failed', all: 'All', retired: 'Deprecated' }[s];
-        var tip = s === 'retired' ? ' title="Deprecated and duplicate cases: struck out in the workbook, left out of the run"' : '';
-        return '<button class="chip" data-action="show" data-show="' + s + '" aria-pressed="' + (f.show === s) + '"' + tip + '>' + label + ' <span class="n">' + showN[s] + '</span></button>';
-      }).join('') + '</div>' +
+      // Nothing ticked = every case (the field reads All); ↻ on the title's row clears the ticks.
+      '<div class="rail-group"><div class="rail-head"><label class="rail-title" for="statusFilter">Test Status</label>' +
+      '<button type="button" class="help-btn" data-action="status-reset" title="Show every status" aria-label="Reset the test status filter"' + (f.status.length ? '' : ' disabled') + '>' + RESET_ICON + '</button></div>' +
+      dropdown({ bind: 'filter:status', id: 'statusFilter', cls: 'dd-status', options: statusOpts, values: f.status, placeholder: 'All' }) + '</div>' +
       (types.length > 1 ? typeFilter(types, f.type) : '');
     // One button: arrows pointing in while a path is open (a click collapses them all), pointing out once all are closed (a click expands them).
     var anyOpen = m.paths.some(function (p) { return !S.collapsed[p.id]; });
@@ -1134,10 +1170,10 @@
 
     var vps = visiblePaths();
     if (!vps.length) {
-      var all = TR.counts(liveCases().map(clsOf));
-      var msg = f.show === 'todo' && all.none === 0 ? '<h3>Test cycle completed</h3><p>Switch to <b>All</b> to review, or open the Summary.</p>'
-        : f.show === 'retired' && !nRetired ? '<h3>No deprecated cases</h3><p>Cases you deprecate or mark as a duplicate show up here, struck out.</p>'
-        : '<h3>Nothing matches</h3><p>Clear the search, or pick another filter on the left.</p>';
+      var only = function (list) { return f.status.length && f.status.every(function (t) { return list.indexOf(t) >= 0; }); };
+      var msg = only(['~todo']) && !f.search.trim() && !f.type.length ? '<h3>Test cycle completed</h3><p>Press ↻ beside Test Status to show every case, or open the Summary.</p>'
+        : only(['~deprecated', '~duplicate']) && !f.search.trim() && !f.type.length ? '<h3>No deprecated or duplicate cases</h3><p>Cases you deprecate or mark as a duplicate show up here, struck out.</p>'
+        : '<h3>Nothing matches</h3><p>Clear the search, or change the filters on the left.</p>';
       return withRail(rail, h + '<div class="empty card">' + msg + '</div>');
     }
     if (S.caseTool) h += casesDatalist();
@@ -4417,7 +4453,7 @@
       S.scrollToSel = true;
       render();
     },
-    show: function (el) { S.filters.show = el.getAttribute('data-show'); S.keep = {}; render(); },
+    'status-reset': function () { S.filters.status = []; S.keep = {}; render(); },
     'dd-open': function (el) {
       var b = el.getAttribute('data-dd');
       S.ddOpen = S.ddOpen === b ? null : b;

@@ -3,6 +3,7 @@
 // open the run view, download Excel, change the cycle, delete. Skipped when Playwright is not
 // installed (looked up in PLAYWRIGHT_DIR, else in the CCRS checkout), like console.e2e.test.mjs.
 import test from 'node:test';
+import { showOnly } from './helpers/run-filters.mjs';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { existsSync, mkdtempSync, writeFileSync, readFileSync, mkdirSync } from 'node:fs';
@@ -245,7 +246,7 @@ test('Summary › Automated, Auto badges on Run, and the published site unlockin
 
     await t.test('Run: Auto ✓ / ✗ on the cases automated tests name', async () => {
       await page.goto(`${base}?view=run&tab=${encodeURIComponent(TAB)}&cycle=v2.12`);
-      await page.locator('.chip[data-show=all]').click();
+      await showOnly(page);
       const row = (id) => page.locator('.case', { has: page.locator('.cid', { hasText: new RegExp(`^${id}$`) }) });
       await row('CMS/01').locator('.pill.pass', { hasText: 'Auto ✓' }).waitFor();
       await row('CMS/02').locator('.pill.fail', { hasText: 'Auto ✗' }).waitFor();

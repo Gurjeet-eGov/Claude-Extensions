@@ -155,10 +155,11 @@ The model is **Run › Test Type**; `dropdown()` in `client.js` draws every one.
 - **Single choice:** the same field and list, minus the tags. The field reads the option chosen (**Select** before one is chosen).
 - **A value that may be left empty** (`clearable`: Feature and Sub feature in Edit, in a tab with both columns): the list starts with **None**, in `--muted` text, which empties it; the field then reads **None**.
 - **Options** are rows of 13px text, 6px 8px padding (about 30px high), tinted `--accent-weak` on hover; the chosen one is tinted with `--accent` text.
-- **Long lists** (more than 8 options) get a search box at the top, which stays put: only the options below it scroll, at most 240px high.
+- **Long lists** (more than 8 options) get a search box at the top, which stays put: only the options below it scroll, at most 240px high. Run › Test Status is the exception: its list grows to fit every entry (up to 70% of the window), so Duplicate at the bottom is never hidden.
+- **Groups of options** (`sep: true` on an option): a thin `--border` line above the first of a group. **A count or note** after an option's label is a `hint`, in 12px `--muted`; in Run › Test Status the counts sit at the right end of each row.
 - **Where a new value is allowed** (Feature, Sub feature, Test type, Area) the search box is always there, however short the list: typing a value that isn't in it offers **Use “…”**.
 - **The list is as wide as its field**, never wider; long options wrap. Give the field the width its options need (the Workbook picker is 340px, "Already covered by case" 520px).
-- **As a filter** (Findings › Test suite, Run › Test Type): no "All" option. Nothing chosen means everything, and the field reads **Select**. A single-choice filter has a round ↻ button (`.help-btn`) at the right end of its title's row, in line with the field's right edge; it clears the choice, and is disabled while nothing is chosen.
+- **As a filter** (Findings › Test suite, Run › Test Type, Run › Test Status): no "All" option. Nothing chosen means everything, and the field reads **Select** (Run › Test Status reads **All**). A single-choice filter, and Run › Test Status, has a round ↻ button (`.help-btn`) at the right end of its title's row, in line with the field's right edge; it clears the choice, and is disabled while nothing is chosen.
 - **With its name inside** (the top bar's **Workbook** and **Test cycle**, a form's **Test suite**): the name in 12px bold `--accent` before the value.
 - The list opens over what's below it, tags included. It is never cut off by the card or the scrolling column around it. A click outside or Escape closes it; Enter in the search box takes the first match.
 - **Disabled, or loading its options** (`button.multi-btn[disabled]`): greyed out, with `--surface-2` behind, a `--border` edge and `--faint` text ("Loading…" while its options come from GitHub). It can't be opened until they are there.
@@ -174,7 +175,7 @@ The model is **Run › Test Type**; `dropdown()` in `client.js` draws every one.
 
 ### Chips, tabs and toggles
 
-- **Single-choice filter list** (`.chip`; Run › Test Status, Known issues › Show): stacked full-width pills, the label on the left and the count on the right, all with the blue outline. The one chosen is filled `--accent-weak` with `--accent` text (`aria-pressed`). Order: All first, then the narrower ones (To do, Failed, Deprecated).
+- **Single-choice filter list** (`.chip`; Known issues › Show, Findings › Show): stacked full-width pills, the label on the left and the count on the right, all with the blue outline. The one chosen is filled `--accent-weak` with `--accent` text (`aria-pressed`). Order: All first, then the narrower ones.
 - **Issue fields** (a case's Issue link, a new test case's Issue link): paste a link and press Enter, and it becomes a tag under the field; the field empties for the next one. An issue tag shows **the issue number only** (`#65 ↗`, `CCRS-12 ↗`), a link to the issue, with its title on hover and a ✕ to remove it.
 - **Tags** (`.filter-tag`, `.issue-chip`): pill-shaped, `--accent-weak` fill for a choice made in a dropdown, a 20px round ✕ at the end that removes it (hover tints it). **Clickable text inside a tag is blue** (`--accent`), as an issue link on a case is.
 - **Screen tabs** (`.nav`): underlined; `aria-current="page"` on the open one.

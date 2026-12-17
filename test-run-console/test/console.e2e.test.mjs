@@ -14,6 +14,7 @@ import { createServer } from '../server.mjs';
 import { XBook } from '../lib/xlsx-book.mjs';
 import { buildSampleXlsx } from '../dev/sample-workbook.mjs';
 import { makeFakeGh } from '../dev/fake-tools.mjs';
+import { showOnly } from './helpers/run-filters.mjs';
 
 const require = createRequire(import.meta.url);
 let chromium = null;
@@ -67,13 +68,12 @@ test('console end to end in a browser', { skip: !chromium && 'Playwright not fou
       await page.locator('.nav [data-view=run][aria-current=page]').waitFor();
       await page.locator('.path-title', { hasText: 'CSR Employee' }).waitFor();
       assert.ok(await page.locator('.case').count() >= 8);
-      assert.equal(await page.locator('[data-action=show][data-show=all]').getAttribute('aria-pressed'), 'true', 'Run opens on Test Status › All');
+      assert.equal(await ddValue(page, 'statusFilter'), 'All', 'Run opens on Test Status › All');
     });
 
     await t.test('P marks Pass, saved in the .xlsx file, and moves on', async () => {
       // on To do, the next case is the next one not marked yet: CMS/05 and CMS/06 already have a result
-      await page.locator('[data-action=show][data-show=todo]').click();
-      await page.locator('[data-action=show][data-show=todo][aria-pressed=true]').waitFor();
+      await showOnly(page, 'To do');
       assert.equal(await page.locator('.case', { hasText: 'CMS/05' }).count(), 0, 'a case with a result is not on To do');
       await page.locator('.case', { hasText: 'CMS/04' }).click();
       await page.locator('.detail').waitFor();
@@ -115,11 +115,11 @@ test('console end to end in a browser', { skip: !chromium && 'Playwright not fou
       await page.locator('.toast', { hasText: 'Test status cleared for CMS/09.' }).first().waitFor();
       await page.keyboard.press('p');
       await eventually(async () => row(await disk(), 'CMS/09')[7] === 'Pass');
-      await page.locator('[data-action=show][data-show=all]').click();
+      await showOnly(page);
       await openCase(page, 'CMS/09');
       await page.keyboard.press('0');
       await eventually(async () => row(await disk(), 'CMS/09')[7] === '');
-      await page.locator('[data-action=show][data-show=todo]').click();
+      await showOnly(page, 'To do');
     });
 
     await t.test('while running: edit a case, mark one a duplicate, deprecate one, restore', async () => {
@@ -167,12 +167,12 @@ test('console end to end in a browser', { skip: !chromium && 'Playwright not fou
       assert.equal(await s.getByText(/retired/i).count(), 0);
       await s.close();
 
-      await page.locator('[data-action=show][data-show=retired]').click();
+      await showOnly(page, 'Deprecated', 'Duplicate');
       await page.locator('.case', { hasText: 'CMS/12' }).click();
       await page.locator('.retired-box', { hasText: 'Duplicate of CMS/10' }).waitFor();
       await page.getByRole('button', { name: 'Restore to the run' }).click();
       await eventually(async () => row(await disk(), 'CMS/12')[8] === '' && !(await struck('CMS/12')));
-      await page.locator('[data-action=show][data-show=todo]').click();
+      await showOnly(page, 'To do');
       await page.locator('.case', { hasText: 'CMS/12' }).waitFor();
       assert.equal(await page.locator('.case', { hasText: 'CMS/13' }).count(), 0, 'a deprecated case leaves the to-do list');
     });
@@ -260,7 +260,7 @@ test('console end to end in a browser', { skip: !chromium && 'Playwright not fou
         await mate.locator('.user-btn[title="John Doe (QA) · Updates status"]').waitFor();
         assert.equal(new URL(mate.url()).hash, '', 'the key leaves the address bar');
         assert.equal(await mate.locator('.nav [data-view=setup]').count(), 0, 'Setup is the owner\'s');
-        await mate.locator('[data-action=show][data-show=all]').click();
+        await showOnly(mate);
         await mate.locator('.case', { hasText: 'CMS/14' }).click();
         await mate.keyboard.press('p');
         await eventually(async () => {
@@ -373,7 +373,7 @@ test('console end to end in a browser', { skip: !chromium && 'Playwright not fou
 
     await t.test('a comment and issue link typed first are saved with the result, and the next case in the list opens', async () => {
       await page.locator('.nav [data-view=run]').click();
-      await page.locator('[data-action=show][data-show=all]').click();
+      await showOnly(page);
       await page.locator('.case', { hasText: 'CMS/02' }).click();
       const order = await page.locator('.case').evaluateAll((els) => els.map((e) => e.getAttribute('data-key')));
       const next = order[order.indexOf('CMS/02') + 1];
@@ -419,11 +419,11 @@ test('console end to end in a browser', { skip: !chromium && 'Playwright not fou
       await chip.waitFor();
       assert.equal(await chip.locator('a').getAttribute('title'), '#812: Pincode labels missing');
       assert.equal(await page.locator('.detail .issue-chip', { hasText: 'Pincode labels missing' }).count(), 0);
-      await page.locator('[data-action=show][data-show=todo]').click();
+      await showOnly(page, 'To do');
     });
 
     await t.test('a case can have several issues: Enter adds the link as a tag, ✕ removes it', async () => {
-      await page.locator('[data-action=show][data-show=all]').click();
+      await showOnly(page);
       await page.locator('.case', { hasText: 'CMS/03' }).click();
       const linked = async () => { const rows = await disk(); return row(rows, 'CMS/03')[rows[0].indexOf('Linked issue')]; };
       for (const n of [812, 900]) {
@@ -436,7 +436,7 @@ test('console end to end in a browser', { skip: !chromium && 'Playwright not fou
       await page.locator('.detail [data-action=issue-unlink][data-ref="https://github.com/org/repo/issues/812"]').click();
       await page.locator('.toast', { hasText: 'Removed #812 from CMS/03.' }).waitFor();
       await eventually(async () => (await linked()) === '#900');
-      await page.locator('[data-action=show][data-show=todo]').click();
+      await showOnly(page, 'To do');
     });
 
     await t.test('+ Add issue on Known issues: an issue logged elsewhere goes on a test case, or is kept as a finding', async () => {
@@ -484,7 +484,7 @@ test('console end to end in a browser', { skip: !chromium && 'Playwright not fou
 
     await t.test('Run shows the test type on each case, and adds a test case at the end of a section', async () => {
       await page.locator('.nav [data-view=run]').click();
-      await page.locator('[data-action=show][data-show=all]').click();
+      await showOnly(page);
       assert.equal(await page.locator('.case[data-key="CMS/01"] .pill.type').textContent(), 'UI');
       const section = page.locator('section.path', { hasText: 'CMS/01' });
       await section.getByRole('button', { name: '+ Add', exact: true }).click();
@@ -504,7 +504,67 @@ test('console end to end in a browser', { skip: !chromium && 'Playwright not fou
       await page.locator('.toast', { hasText: 'Added to the workbook as CMS/' }).waitFor();
       await eventually(async () => (await disk()).some((r, i, all) => r[1] === 'Verify if the CSR sees a hint under the mobile number field' && r[2] === 'CSR Employee' && r[all[0].indexOf('Linked issue')] === '#931'));
       await page.locator('.case', { hasText: 'hint under the mobile number' }).waitFor();
-      await page.locator('[data-action=show][data-show=todo]').click();
+      await showOnly(page, 'To do');
+    });
+
+    await t.test('Test Status lists what the status column holds, as Excel\'s filter does: tick several, ✕ a tag, ↻ back to All', async () => {
+      // someone types a value in Excel that is not in the column's dropdown, in the cycle Run shows (v2.20.1, started above)
+      const head = (await disk())[0];
+      const col = head.findIndex((h) => /Test Status/.test(h) && h.includes('v2.20.1')) + 1;
+      assert.ok(col > 0, head.join(' | '));
+      const setStatus = async (id, v) => {
+        const book = await XBook.fromFile(file, 'x');
+        const sh = book.getSheetByName(TAB);
+        const r = sh.getDataRange().getDisplayValues().findIndex((x) => x[0] === id) + 1;
+        sh.getRange(r, col).setValue(v);
+        writeFileSync(file, Buffer.from(await book.toBuffer()));
+        const later = new Date(statSync(file).mtimeMs + 5000);
+        utimesSync(file, later, later);
+      };
+      const before = row(await disk(), 'CMS/17')[col - 1];
+      // Run picks up a change saved in Excel when its window gets focus (no reload: that would redo other checks)
+      const pickUp = (cls) => eventually(async () => {
+        await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+        return (await page.locator('.case[data-key="CMS/17"] .dot').getAttribute('class')).split(' ').includes(cls);
+      });
+      await showOnly(page);
+      await setStatus('CMS/17', 'Partly failed');
+      try {
+        await pickUp('other');
+        assert.equal(await ddValue(page, 'statusFilter'), 'All');
+        assert.equal(await page.locator('[data-action=status-reset]').isDisabled(), true, '↻ is greyed out while nothing is ticked');
+        await page.locator('#statusFilter').click();
+        const entries = await page.locator('.dd-status label.check').evaluateAll((ls) => ls.map((l) => [l.querySelector('.dd-label').textContent, Number(l.querySelector('.dd-hint').textContent)]));
+        assert.deepEqual(entries.map((e) => e[0]), ['To do', 'Pass', 'Fail', 'NA (Skipped)', 'Partly failed', 'Deprecated', 'Duplicate'],
+          'To do, the status buttons, a value typed in a cell, then Deprecated and Duplicate');
+        const n = Object.fromEntries(entries);
+        assert.equal(n['Partly failed'], 1);
+        const list = page.locator('.dd-status .dd-list');
+        assert.ok(await list.evaluate((l) => l.scrollHeight <= l.clientHeight + 1), 'every entry in view, Duplicate too');
+        await page.keyboard.press('Escape');
+        const shown = () => page.locator('.case').count();
+
+        await showOnly(page, 'NA (Skipped)');
+        assert.equal(await shown(), n['NA (Skipped)'], 'only the skipped cases');
+        await page.locator('#statusFilter').click();
+        await page.locator('.multi-pop label.check', { has: page.locator('.dd-label').getByText('Fail', { exact: true }) }).locator('input').check();
+        await page.keyboard.press('Escape');
+        assert.equal(await ddValue(page, 'statusFilter'), '2 Selected');
+        assert.equal(await shown(), n['NA (Skipped)'] + n.Fail, 'ticking several shows cases matching any of them');
+        await page.locator('.filter-tag', { hasText: 'NA (Skipped)' }).getByRole('button', { name: 'Remove NA (Skipped)' }).click();
+        assert.equal(await shown(), n.Fail, '✕ unticks it');
+
+        await showOnly(page, 'Partly failed');
+        assert.deepEqual(await page.locator('.case .cid').allTextContents(), ['CMS/17']);
+        await page.locator('[data-action=status-reset]').click();
+        assert.equal(await ddValue(page, 'statusFilter'), 'All', '↻ goes back to All');
+        assert.equal(await page.locator('.filter-tag').count(), 0);
+        assert.equal(await page.locator('[data-action=status-reset]').isDisabled(), true);
+      } finally {
+        await setStatus('CMS/17', before);
+        await showOnly(page);
+        await pickUp(!before.trim() ? 'none' : /^(pass|passed|ok|done)\b/i.test(before) ? 'pass' : /^(fail|failed)\b/i.test(before) ? 'fail' : 'other');
+      }
     });
 
     await t.test('Findings: Add finding, similar test cases suggested, covered in one click', async () => {
@@ -791,7 +851,7 @@ test('console end to end in a browser', { skip: !chromium && 'Playwright not fou
       await page.locator('.path-title').first().waitFor();
       chmodSync(file, 0o444);
       server.library.open.delete(BOOK);
-      await page.locator('[data-action=show][data-show=all]').click();
+      await showOnly(page);
       await page.locator('.case', { hasText: 'CMS/12' }).click();
       await page.keyboard.press('p');
       await page.locator('.banner', { hasText: 'View only.' }).waitFor();
