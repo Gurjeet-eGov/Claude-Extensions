@@ -1,0 +1,55 @@
+{
+ "app": "test-run",
+ "id": "9da476e3fc088976",
+ "publishedAt": "2026-12-18 11:00",
+ "by": "Gurjeet Singh",
+ "workbooks": [
+  {
+   "name": "CMS Sign Off - CMS Automation (naipepea net-two) 17_Nov_2026.xlsx",
+   "title": "CMS Sign Off - CMS Automation (naipepea net-two) 17_Nov_2026",
+   "slug": "cms-sign-off-cms-automation-naipepea-net-two-17-nov-2026-3a669a",
+   "suites": [
+    "CMS 2.20.1",
+    "CMS 2.20.1 Features",
+    "Dashboard KPI"
+   ],
+   "cycles": 3,
+   "xlsx": true
+  },
+  {
+   "name": "CMS_VAPT.xlsx",
+   "title": "CMS_VAPT",
+   "slug": "cms-vapt-13bf76",
+   "suites": [
+    "Security Audit"
+   ],
+   "cycles": 1,
+   "xlsx": true
+  },
+  {
+   "name": "Complaint Management System (Impl).xlsx",
+   "title": "Complaint Management System (Impl)",
+   "slug": "complaint-management-system-impl-e39124",
+   "suites": [
+    "CMS",
+    "En. 2.20",
+    "VAPT",
+    "Dashboard KPI"
+   ],
+   "cycles": 3,
+   "xlsx": true
+  },
+  {
+   "name": "Complaint Management System (Product).xlsx",
+   "title": "Complaint Management System (Product)",
+   "slug": "complaint-management-system-product-23f044",
+   "suites": [
+    "CMS",
+    "En. 2.20",
+    "Dashboard KPI"
+   ],
+   "cycles": 3,
+   "xlsx": true
+  }
+ ]
+}

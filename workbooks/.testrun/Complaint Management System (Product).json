@@ -1,0 +1,181 @@
+{
+  "version": 1,
+  "kinds": {
+    "config": {
+      "global": {
+        "value": {
+          "version": 1,
+          "claude": false,
+          "tabs": {
+            "CMS": {
+              "role": "manual",
+              "headerRow": 1,
+              "columns": {
+                "id": "S .No",
+                "scenario": "Scenario",
+                "subFeature": "Sub feature",
+                "testType": "Test Type",
+                "testData": "Test Data",
+                "preCondition": "Pre Condition",
+                "expected": "Expected result",
+                "linkedIssue": "Linked issue",
+                "testedBy": "Tested by",
+                "testedOn": "Tested on"
+              },
+              "fillDown": true,
+              "cycle": ""
+            },
+            "En. 2.20": {
+              "role": "manual",
+              "headerRow": 1,
+              "columns": {
+                "id": "S .No",
+                "scenario": "Scenario",
+                "feature": "Feature",
+                "subFeature": "Sub feature",
+                "testType": "Test Type",
+                "testData": "Test Data",
+                "preCondition": "Pre Condition",
+                "expected": "Expected result",
+                "linkedIssue": "Linked issue",
+                "testedBy": "Tested by",
+                "testedOn": "Tested on"
+              },
+              "fillDown": true,
+              "cycle": ""
+            },
+            "VAPT": {
+              "role": "ignore",
+              "headerRow": 1,
+              "columns": {
+                "id": "S .No",
+                "scenario": "Scenario",
+                "feature": "Feature",
+                "subFeature": "Sub feature",
+                "testType": "Test Type",
+                "testData": "Test Data",
+                "preCondition": "Pre Condition",
+                "expected": "Expected result",
+                "linkedIssue": "Linked issue",
+                "testedBy": "Tested by",
+                "testedOn": "Tested on"
+              },
+              "fillDown": true,
+              "cycle": ""
+            },
+            "Dashboard KPI": {
+              "role": "manual",
+              "headerRow": 1,
+              "columns": {
+                "scenario": "KPI",
+                "linkedIssue": "Linked issue",
+                "testedBy": "Tested by",
+                "testedOn": "Tested on"
+              },
+              "fillDown": true,
+              "cycle": ""
+            }
+          }
+        },
+        "updated": "2026-12-17 23:43",
+        "by": "Gurjeet Singh"
+      }
+    },
+    "issue": {
+      "https://github.com/egovernments/Citizen-Complaint-Resolution-System/issues/2896": {
+        "value": {
+          "url": "https://github.com/egovernments/Citizen-Complaint-Resolution-System/issues/2896",
+          "ref": "#2896",
+          "added": "2026-12-17 15:03",
+          "addedBy": "Gurjeet Singh",
+          "title": "Configurator: Map theme changes done on configurator do no reflect changes on digit ui create",
+          "priority": "P2",
+          "source": "bug-reporter",
+          "state": "open",
+          "labels": [
+            "bug"
+          ],
+          "fetchedAt": "2026-12-17 23:42",
+          "fetchError": ""
+        },
+        "updated": "2026-12-17 23:42",
+        "by": "Gurjeet Singh"
+      },
+      "https://github.com/egovernments/Citizen-Complaint-Resolution-System/issues/2897": {
+        "value": {
+          "url": "https://github.com/egovernments/Citizen-Complaint-Resolution-System/issues/2897",
+          "ref": "#2897",
+          "added": "2026-12-17 15:45",
+          "addedBy": "Gurjeet Singh",
+          "title": "Configurator: The config user tried to update the status of an existing employee from",
+          "priority": "P1",
+          "source": "bug-reporter",
+          "state": "open",
+          "labels": [
+            "bug"
+          ],
+          "fetchedAt": "2026-12-17 23:42",
+          "fetchError": ""
+        },
+        "updated": "2026-12-17 23:42",
+        "by": "Gurjeet Singh"
+      },
+      "https://github.com/egovernments/Citizen-Complaint-Resolution-System/issues/2898": {
+        "value": {
+          "url": "https://github.com/egovernments/Citizen-Complaint-Resolution-System/issues/2898",
+          "ref": "#2898",
+          "added": "2026-12-17 17:07",
+          "addedBy": "Gurjeet Singh",
+          "title": "Configurator: jurisdiction access revoke doesn't work properly, HRMS update",
+          "priority": "P0",
+          "source": "bug-reporter",
+          "state": "open",
+          "labels": [
+            "bug"
+          ],
+          "fetchedAt": "2026-12-17 23:42",
+          "fetchError": ""
+        },
+        "updated": "2026-12-17 23:42",
+        "by": "Gurjeet Singh"
+      },
+      "https://github.com/egovernments/Citizen-Complaint-Resolution-System/issues/2899": {
+        "value": {
+          "url": "https://github.com/egovernments/Citizen-Complaint-Resolution-System/issues/2899",
+          "ref": "#2899",
+          "added": "2026-12-17 17:38",
+          "addedBy": "Gurjeet Singh",
+          "title": "Configurator: Citizen user search always capped at 100 records due to fixed pageSize",
+          "priority": "P1",
+          "source": "bug-reporter",
+          "state": "open",
+          "labels": [
+            "bug"
+          ],
+          "fetchedAt": "2026-12-17 23:42",
+          "fetchError": ""
+        },
+        "updated": "2026-12-17 23:42",
+        "by": "Gurjeet Singh"
+      },
+      "https://github.com/egovernments/Citizen-Complaint-Resolution-System/issues/2900": {
+        "value": {
+          "url": "https://github.com/egovernments/Citizen-Complaint-Resolution-System/issues/2900",
+          "ref": "#2900",
+          "added": "2026-12-17 22:52",
+          "addedBy": "Gurjeet Singh",
+          "title": "Employee: Complaint attachment disappears after GRO assigns complaint to LME",
+          "priority": "P0",
+          "state": "open",
+          "labels": [
+            "bug"
+          ],
+          "fetchedAt": "2026-12-17 23:42",
+          "fetchError": ""
+        },
+        "updated": "2026-12-17 23:42",
+        "by": "Gurjeet Singh"
+      }
+    }
+  }
+}

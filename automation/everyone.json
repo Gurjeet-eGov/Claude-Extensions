@@ -1,0 +1,138 @@
+{
+ "version": 1,
+ "cycles": [
+  {
+   "book": "complaint-management-system-impl-e39124",
+   "tab": "VAPT",
+   "cycle": "Impl Java4Shell Fix",
+   "latest": {
+    "suiteName": "CMS Automation",
+    "startedAt": "2026-12-15T08:35:54.431Z",
+    "importedAt": "2026-12-15T09:28:17.432Z",
+    "env": "",
+    "options": {},
+    "attach": {
+     "tab": "VAPT",
+     "cycle": "Impl Java4Shell Fix"
+    },
+    "totals": {
+     "passed": 75,
+     "failed": 1,
+     "skipped": 1,
+     "flaky": 0,
+     "total": 77
+    },
+    "passRate": 97,
+    "previous": null,
+    "changed": {
+     "newFailures": 0,
+     "stillFailing": 0,
+     "fixed": 0,
+     "flaky": 0
+    }
+   },
+   "runs": [
+    {
+     "suiteName": "CMS Automation",
+     "startedAt": "2026-12-15T08:35:54.431Z",
+     "env": "",
+     "options": {},
+     "totals": {
+      "passed": 75,
+      "failed": 1,
+      "skipped": 1,
+      "flaky": 0,
+      "total": 77
+     },
+     "passRate": 97,
+     "prevPassRate": null
+    }
+   ],
+   "coverage": {
+    "total": 61,
+    "covered": 55,
+    "passing": 54,
+    "failing": 1
+   }
+  },
+  {
+   "book": "cms-vapt-13bf76",
+   "tab": "Security Audit",
+   "cycle": "2.12.1 VAPT_1",
+   "latest": {
+    "suiteName": "CMS Automation",
+    "startedAt": "2026-12-15T08:35:54.431Z",
+    "importedAt": "2026-12-15T09:27:15.927Z",
+    "env": "",
+    "options": {},
+    "attach": {
+     "tab": "Security Audit",
+     "cycle": "2.12.1 VAPT_1"
+    },
+    "totals": {
+     "passed": 75,
+     "failed": 1,
+     "skipped": 1,
+     "flaky": 0,
+     "total": 77
+    },
+    "passRate": 97,
+    "previous": {
+     "startedAt": "2026-12-03T06:31:38.074Z",
+     "totals": {
+      "passed": 75,
+      "failed": 1,
+      "skipped": 1,
+      "flaky": 0,
+      "total": 77
+     },
+     "passRate": 97
+    },
+    "changed": {
+     "newFailures": 0,
+     "stillFailing": 1,
+     "fixed": 0,
+     "flaky": 0
+    }
+   },
+   "runs": [
+    {
+     "suiteName": "CMS Automation",
+     "startedAt": "2026-12-15T08:35:54.431Z",
+     "env": "",
+     "options": {},
+     "totals": {
+      "passed": 75,
+      "failed": 1,
+      "skipped": 1,
+      "flaky": 0,
+      "total": 77
+     },
+     "passRate": 97,
+     "prevPassRate": 97
+    },
+    {
+     "suiteName": "CMS Automation",
+     "startedAt": "2026-12-03T06:31:38.074Z",
+     "env": "",
+     "options": {},
+     "totals": {
+      "passed": 75,
+      "failed": 1,
+      "skipped": 1,
+      "flaky": 0,
+      "total": 77
+     },
+     "passRate": 97,
+     "prevPassRate": null
+    }
+   ],
+   "coverage": {
+    "total": 61,
+    "covered": 55,
+    "passing": 54,
+    "failing": 1
+   }
+  }
+ ]
+}

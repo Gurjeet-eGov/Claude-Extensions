@@ -1,0 +1,886 @@
+{
+  "version": 1,
+  "kinds": {
+    "config": {
+      "global": {
+        "value": {
+          "version": 1,
+          "claude": false,
+          "tabs": {
+            "CMS": {
+              "role": "manual",
+              "headerRow": 1,
+              "columns": {
+                "id": "S .No",
+                "scenario": "Scenario",
+                "subFeature": "Sub feature",
+                "testType": "Test Type",
+                "testData": "Test Data",
+                "preCondition": "Pre Condition",
+                "expected": "Expected result",
+                "linkedIssue": "Linked issue",
+                "testedBy": "Tested by",
+                "testedOn": "Tested on"
+              },
+              "fillDown": true,
+              "cycle": "Impl Java4Shell Fix"
+            },
+            "En. 2.20": {
+              "role": "manual",
+              "headerRow": 1,
+              "columns": {
+                "id": "S .No",
+                "scenario": "Scenario",
+                "feature": "Feature",
+                "subFeature": "Sub feature",
+                "testType": "Test Type",
+                "testData": "Test Data",
+                "preCondition": "Pre Condition",
+                "expected": "Expected result",
+                "testedBy": "Tested by",
+                "testedOn": "Tested on"
+              },
+              "fillDown": true,
+              "cycle": ""
+            },
+            "VAPT": {
+              "role": "manual",
+              "headerRow": 1,
+              "columns": {
+                "id": "S .No",
+                "scenario": "Scenario",
+                "feature": "Feature",
+                "subFeature": "Sub feature",
+                "testType": "Test Type",
+                "testData": "Test Data",
+                "preCondition": "Pre Condition",
+                "expected": "Expected result",
+                "testedBy": "Tested by",
+                "testedOn": "Tested on"
+              },
+              "fillDown": true,
+              "cycle": "Impl Java4Shell Fix"
+            },
+            "Dashboard KPI": {
+              "role": "manual",
+              "headerRow": 1,
+              "columns": {
+                "scenario": "KPI",
+                "testedBy": "Tested by",
+                "testedOn": "Tested on"
+              },
+              "fillDown": true,
+              "cycle": "Impl Java4Shell Fix"
+            }
+          }
+        },
+        "updated": "2026-12-16 21:08",
+        "by": "Gurjeet Singh"
+      }
+    },
+    "auto": {
+      "VAPT\nimpl java4shell fix\nSEC/001": {
+        "value": {
+          "runId": "20261215-092817-ba311b",
+          "wroteStatus": true,
+          "status": "Pass",
+          "text": "filestore-access-requires-token.spec.ts",
+          "testedBy": "Gurjeet Singh",
+          "testedOn": "2026-12-15 14:05"
+        },
+        "updated": "2026-12-15 14:58",
+        "by": "Gurjeet Singh"
+      },
+      "VAPT\nimpl java4shell fix\nSEC/002": {
+        "value": {
+          "runId": "20261215-092817-ba311b",
+          "wroteStatus": true,
+          "status": "Pass",
+          "text": "filestore-access-requires-token.spec.ts",
+          "testedBy": "Gurjeet Singh",
+          "testedOn": "2026-12-15 14:05"
+        },
+        "updated": "2026-12-15 14:58",
+        "by": "Gurjeet Singh"
+      },
+      "VAPT\nimpl java4shell fix\nSEC/003": {
+        "value": {
+          "runId": "20261215-092817-ba311b",
+          "wroteStatus": true,
+          "status": "Pass",
+          "text": "filestore-access-requires-token.spec.ts",
+          "testedBy": "Gurjeet Singh",
+          "testedOn": "2026-12-15 14:05"
+        },
+        "updated": "2026-12-15 14:58",
+        "by": "Gurjeet Singh"
+      },
+      "VAPT\nimpl java4shell fix\nSEC/004": {
+        "value": {
+          "runId": "20261215-092817-ba311b",
+          "wroteStatus": true,
+          "status": "Pass",
+          "text": "filestore-access-requires-token.spec.ts",
+          "testedBy": "Gurjeet Singh",
+          "testedOn": "2026-12-15 14:05"
+        },
+        "updated": "2026-12-15 14:58",
+        "by": "Gurjeet Singh"
+      },
+      "VAPT\nimpl java4shell fix\nSEC/005": {
+        "value": {
+          "runId": "20261215-092817-ba311b",
+          "wroteStatus": true,
+          "status": "Pass",
+          "text": "filestore-access-requires-token.spec.ts",
+          "testedBy": "Gurjeet Singh",
+          "testedOn": "2026-12-15 14:05"
+        },
+        "updated": "2026-12-15 14:58",
+        "by": "Gurjeet Singh"
+      },
+      "VAPT\nimpl java4shell fix\nSEC/006": {
+        "value": {
+          "runId": "20261215-092817-ba311b",
+          "wroteStatus": true,
+          "status": "Pass",
+          "text": "filestore-access-requires-token.spec.ts",
+          "testedBy": "Gurjeet Singh",
+          "testedOn": "2026-12-15 14:05"
+        },
+        "updated": "2026-12-15 14:58",
+        "by": "Gurjeet Singh"
+      },
+      "VAPT\nimpl java4shell fix\nSEC/007": {
+        "value": {
+          "runId": "20261215-092817-ba311b",
+          "wroteStatus": true,
+          "status": "Pass",
+          "text": "filestore-access-requires-token.spec.ts",
+          "testedBy": "Gurjeet Singh",
+          "testedOn": "2026-12-15 14:05"
+        },
+        "updated": "2026-12-15 14:58",
+        "by": "Gurjeet Singh"
+      },
+      "VAPT\nimpl java4shell fix\nSEC/008": {
+        "value": {
+          "runId": "20261215-092817-ba311b",
+          "wroteStatus": true,
+          "status": "Pass",
+          "text": "complaint-attachments-and-receipt-load.spec.ts",
+          "testedBy": "Gurjeet Singh",
+          "testedOn": "2026-12-15 14:05"
+        },
+        "updated": "2026-12-15 14:58",
+        "by": "Gurjeet Singh"
+      },
+      "VAPT\nimpl java4shell fix\nSEC/009": {
+        "value": {
+          "runId": "20261215-092817-ba311b",
+          "wroteStatus": true,
+          "status": "Pass",
+          "text": "complaint-photo-and-receipt-load-signed-in.spec.ts",
+          "testedBy": "Gurjeet Singh",
+          "testedOn": "2026-12-15 14:05"
+        },
+        "updated": "2026-12-15 14:58",
+        "by": "Gurjeet Singh"
+      },
+      "VAPT\nimpl java4shell fix\nSEC/011": {
+        "value": {
+          "runId": "20261215-092817-ba311b",
+          "wroteStatus": true,
+          "status": "Pass",
+          "text": "login-branding-images-load-before-sign-in.spec.ts",
+          "testedBy": "Gurjeet Singh",
+          "testedOn": "2026-12-15 14:05"
+        },
+        "updated": "2026-12-15 14:58",
+        "by": "Gurjeet Singh"
+      },
+      "VAPT\nimpl java4shell fix\nSEC/013": {
+        "value": {
+          "runId": "20261215-092817-ba311b",
+          "wroteStatus": true,
+          "status": "Pass",
+          "text": "session-per-window.spec.ts",
+          "testedBy": "Gurjeet Singh",
+          "testedOn": "2026-12-15 14:05"
+        },
+        "updated": "2026-12-15 14:58",
+        "by": "Gurjeet Singh"
+      },
+      "VAPT\nimpl java4shell fix\nSEC/014": {
+        "value": {
+          "runId": "20261215-092817-ba311b",
+          "wroteStatus": true,
+          "status": "Pass",
+          "text": "session-per-window.spec.ts",
+          "testedBy": "Gurjeet Singh",
+          "testedOn": "2026-12-15 14:05"
+        },
+        "updated": "2026-12-15 14:58",
+        "by": "Gurjeet Singh"
+      },
+      "VAPT\nimpl java4shell fix\nSEC/015": {
+        "value": {
+          "runId": "20261215-092817-ba311b",
+          "wroteStatus": true,
+          "status": "Pass",
+          "text": "session-per-window.spec.ts",
+          "testedBy": "Gurjeet Singh",
+          "testedOn": "2026-12-15 14:05"
+        },
+        "updated": "2026-12-15 14:58",
+        "by": "Gurjeet Singh"
+      },
+      "VAPT\nimpl java4shell fix\nSEC/016": {
+        "value": {
+          "runId": "20261215-092817-ba311b",
+          "wroteStatus": true,
+          "status": "Pass",
+          "text": "session-per-window.spec.ts",
+          "testedBy": "Gurjeet Singh",
+          "testedOn": "2026-12-15 14:05"
+        },
+        "updated": "2026-12-15 14:58",
+        "by": "Gurjeet Singh"
+      },
+      "VAPT\nimpl java4shell fix\nSEC/017": {
+        "value": {
+          "runId": "20261215-092817-ba311b",
+          "wroteStatus": true,
+          "status": "Pass",
+          "text": "session-per-window.spec.ts",
+          "testedBy": "Gurjeet Singh",
+          "testedOn": "2026-12-15 14:05"
+        },
+        "updated": "2026-12-15 14:58",
+        "by": "Gurjeet Singh"
+      },
+      "VAPT\nimpl java4shell fix\nSEC/018": {
+        "value": {
+          "runId": "20261215-092817-ba311b",
+          "wroteStatus": true,
+          "status": "Pass",
+          "text": "session-per-window.spec.ts",
+          "testedBy": "Gurjeet Singh",
+          "testedOn": "2026-12-15 14:05"
+        },
+        "updated": "2026-12-15 14:58",
+        "by": "Gurjeet Singh"
+      },
+      "VAPT\nimpl java4shell fix\nSEC/019": {
+        "value": {
+          "runId": "20261215-092817-ba311b",
+          "wroteStatus": true,
+          "status": "Pass",
+          "text": "session-per-window.spec.ts",
+          "testedBy": "Gurjeet Singh",
+          "testedOn": "2026-12-15 14:05"
+        },
+        "updated": "2026-12-15 14:58",
+        "by": "Gurjeet Singh"
+      },
+      "VAPT\nimpl java4shell fix\nSEC/020": {
+        "value": {
+          "runId": "20261215-092817-ba311b",
+          "wroteStatus": true,
+          "status": "Pass",
+          "text": "session-per-window.spec.ts",
+          "testedBy": "Gurjeet Singh",
+          "testedOn": "2026-12-15 14:05"
+        },
+        "updated": "2026-12-15 14:58",
+        "by": "Gurjeet Singh"
+      },
+      "VAPT\nimpl java4shell fix\nSEC/021": {
+        "value": {
+          "runId": "20261215-092817-ba311b",
+          "wroteStatus": true,
+          "status": "Pass",
+          "text": "session-idle-timeout.spec.ts",
+          "testedBy": "Gurjeet Singh",
+          "testedOn": "2026-12-15 14:05"
+        },
+        "updated": "2026-12-15 14:58",
+        "by": "Gurjeet Singh"
+      },
+      "VAPT\nimpl java4shell fix\nSEC/022": {
+        "value": {
+          "runId": "20261215-092817-ba311b",
+          "wroteStatus": true,
+          "status": "Pass",
+          "text": "session-idle-timeout.spec.ts",
+          "testedBy": "Gurjeet Singh",
+          "testedOn": "2026-12-15 14:05"
+        },
+        "updated": "2026-12-15 14:58",
+        "by": "Gurjeet Singh"
+      },
+      "VAPT\nimpl java4shell fix\nSEC/023": {
+        "value": {
+          "runId": "20261215-092817-ba311b",
+          "wroteStatus": true,
+          "status": "Pass",
+          "text": "session-idle-timeout.spec.ts",
+          "testedBy": "Gurjeet Singh",
+          "testedOn": "2026-12-15 14:05"
+        },
+        "updated": "2026-12-15 14:58",
+        "by": "Gurjeet Singh"
+      },
+      "VAPT\nimpl java4shell fix\nSEC/024": {
+        "value": {
+          "runId": "20261215-092817-ba311b",
+          "wroteStatus": true,
+          "status": "Pass",
+          "text": "session-idle-timeout.spec.ts",
+          "testedBy": "Gurjeet Singh",
+          "testedOn": "2026-12-15 14:05"
+        },
+        "updated": "2026-12-15 14:58",
+        "by": "Gurjeet Singh"
+      },
+      "VAPT\nimpl java4shell fix\nSEC/025": {
+        "value": {
+          "runId": "20261215-092817-ba311b",
+          "wroteStatus": true,
+          "status": "Pass",
+          "text": "session-idle-timeout.spec.ts",
+          "testedBy": "Gurjeet Singh",
+          "testedOn": "2026-12-15 14:05"
+        },
+        "updated": "2026-12-15 14:58",
+        "by": "Gurjeet Singh"
+      },
+      "VAPT\nimpl java4shell fix\nSEC/027": {
+        "value": {
+          "runId": "20261215-092817-ba311b",
+          "wroteStatus": true,
+          "status": "Pass",
+          "text": "session-idle-timeout.spec.ts",
+          "testedBy": "Gurjeet Singh",
+          "testedOn": "2026-12-15 14:05"
+        },
+        "updated": "2026-12-15 14:58",
+        "by": "Gurjeet Singh"
+      },
+      "VAPT\nimpl java4shell fix\nSEC/028": {
+        "value": {
+          "runId": "20261215-092817-ba311b",
+          "wroteStatus": true,
+          "status": "Pass",
+          "text": "session-per-window.spec.ts",
+          "testedBy": "Gurjeet Singh",
+          "testedOn": "2026-12-15 14:05"
+        },
+        "updated": "2026-12-15 14:58",
+        "by": "Gurjeet Singh"
+      },
+      "VAPT\nimpl java4shell fix\nSEC/029": {
+        "value": {
+          "runId": "20261215-092817-ba311b",
+          "wroteStatus": true,
+          "status": "Pass",
+          "text": "session-per-window.spec.ts",
+          "testedBy": "Gurjeet Singh",
+          "testedOn": "2026-12-15 14:05"
+        },
+        "updated": "2026-12-15 14:58",
+        "by": "Gurjeet Singh"
+      },
+      "VAPT\nimpl java4shell fix\nSEC/030": {
+        "value": {
+          "runId": "20261215-092817-ba311b",
+          "wroteStatus": true,
+          "status": "Pass",
+          "text": "session-per-window.spec.ts",
+          "testedBy": "Gurjeet Singh",
+          "testedOn": "2026-12-15 14:05"
+        },
+        "updated": "2026-12-15 14:58",
+        "by": "Gurjeet Singh"
+      },
+      "VAPT\nimpl java4shell fix\nSEC/031": {
+        "value": {
+          "runId": "20261215-092817-ba311b",
+          "wroteStatus": true,
+          "status": "Pass",
+          "text": "session-per-window.spec.ts",
+          "testedBy": "Gurjeet Singh",
+          "testedOn": "2026-12-15 14:05"
+        },
+        "updated": "2026-12-15 14:58",
+        "by": "Gurjeet Singh"
+      },
+      "VAPT\nimpl java4shell fix\nSEC/032": {
+        "value": {
+          "runId": "20261215-092817-ba311b",
+          "wroteStatus": true,
+          "status": "Pass",
+          "text": "session-per-window.spec.ts",
+          "testedBy": "Gurjeet Singh",
+          "testedOn": "2026-12-15 14:05"
+        },
+        "updated": "2026-12-15 14:58",
+        "by": "Gurjeet Singh"
+      },
+      "VAPT\nimpl java4shell fix\nSEC/033": {
+        "value": {
+          "runId": "20261215-092817-ba311b",
+          "wroteStatus": true,
+          "status": "Pass",
+          "text": "session-idle-timeout.spec.ts",
+          "testedBy": "Gurjeet Singh",
+          "testedOn": "2026-12-15 14:05"
+        },
+        "updated": "2026-12-15 14:58",
+        "by": "Gurjeet Singh"
+      },
+      "VAPT\nimpl java4shell fix\nSEC/034": {
+        "value": {
+          "runId": "20261215-092817-ba311b",
+          "wroteStatus": true,
+          "status": "Pass",
+          "text": "session-idle-timeout.spec.ts",
+          "testedBy": "Gurjeet Singh",
+          "testedOn": "2026-12-15 14:05"
+        },
+        "updated": "2026-12-15 14:58",
+        "by": "Gurjeet Singh"
+      },
+      "VAPT\nimpl java4shell fix\nSEC/035": {
+        "value": {
+          "runId": "20261215-092817-ba311b",
+          "wroteStatus": true,
+          "status": "Pass",
+          "text": "session-idle-timeout.spec.ts",
+          "testedBy": "Gurjeet Singh",
+          "testedOn": "2026-12-15 14:05"
+        },
+        "updated": "2026-12-15 14:58",
+        "by": "Gurjeet Singh"
+      },
+      "VAPT\nimpl java4shell fix\nSEC/036": {
+        "value": {
+          "runId": "20261215-092817-ba311b",
+          "wroteStatus": true,
+          "status": "Pass",
+          "text": "session-idle-timeout.spec.ts",
+          "testedBy": "Gurjeet Singh",
+          "testedOn": "2026-12-15 14:05"
+        },
+        "updated": "2026-12-15 14:58",
+        "by": "Gurjeet Singh"
+      },
+      "VAPT\nimpl java4shell fix\nSEC/037": {
+        "value": {
+          "runId": "20261215-092817-ba311b",
+          "wroteStatus": true,
+          "status": "Pass",
+          "text": "session-idle-timeout.spec.ts",
+          "testedBy": "Gurjeet Singh",
+          "testedOn": "2026-12-15 14:05"
+        },
+        "updated": "2026-12-15 14:58",
+        "by": "Gurjeet Singh"
+      },
+      "VAPT\nimpl java4shell fix\nSEC/039": {
+        "value": {
+          "runId": "20261215-092817-ba311b",
+          "wroteStatus": true,
+          "status": "Pass",
+          "text": "session-idle-timeout.spec.ts",
+          "testedBy": "Gurjeet Singh",
+          "testedOn": "2026-12-15 14:05"
+        },
+        "updated": "2026-12-15 14:58",
+        "by": "Gurjeet Singh"
+      },
+      "VAPT\nimpl java4shell fix\nSEC/040": {
+        "value": {
+          "runId": "20261215-092817-ba311b",
+          "wroteStatus": true,
+          "status": "Pass",
+          "text": "session-per-window.spec.ts",
+          "testedBy": "Gurjeet Singh",
+          "testedOn": "2026-12-15 14:05"
+        },
+        "updated": "2026-12-15 14:58",
+        "by": "Gurjeet Singh"
+      },
+      "VAPT\nimpl java4shell fix\nSEC/041": {
+        "value": {
+          "runId": "20261215-092817-ba311b",
+          "wroteStatus": true,
+          "status": "Pass",
+          "text": "session-per-window.spec.ts",
+          "testedBy": "Gurjeet Singh",
+          "testedOn": "2026-12-15 14:05"
+        },
+        "updated": "2026-12-15 14:58",
+        "by": "Gurjeet Singh"
+      },
+      "VAPT\nimpl java4shell fix\nSEC/042": {
+        "value": {
+          "runId": "20261215-092817-ba311b",
+          "wroteStatus": true,
+          "status": "Pass",
+          "text": "session-per-window.spec.ts",
+          "testedBy": "Gurjeet Singh",
+          "testedOn": "2026-12-15 14:05"
+        },
+        "updated": "2026-12-15 14:58",
+        "by": "Gurjeet Singh"
+      },
+      "VAPT\nimpl java4shell fix\nSEC/043": {
+        "value": {
+          "runId": "20261215-092817-ba311b",
+          "wroteStatus": true,
+          "status": "Pass",
+          "text": "session-per-window.spec.ts",
+          "testedBy": "Gurjeet Singh",
+          "testedOn": "2026-12-15 14:05"
+        },
+        "updated": "2026-12-15 14:58",
+        "by": "Gurjeet Singh"
+      },
+      "VAPT\nimpl java4shell fix\nSEC/044": {
+        "value": {
+          "runId": "20261215-092817-ba311b",
+          "wroteStatus": true,
+          "status": "Pass",
+          "text": "session-per-window.spec.ts",
+          "testedBy": "Gurjeet Singh",
+          "testedOn": "2026-12-15 14:05"
+        },
+        "updated": "2026-12-15 14:58",
+        "by": "Gurjeet Singh"
+      },
+      "VAPT\nimpl java4shell fix\nSEC/045": {
+        "value": {
+          "runId": "20261215-092817-ba311b",
+          "wroteStatus": true,
+          "status": "Pass",
+          "text": "session-idle-timeout.spec.ts",
+          "testedBy": "Gurjeet Singh",
+          "testedOn": "2026-12-15 14:05"
+        },
+        "updated": "2026-12-15 14:58",
+        "by": "Gurjeet Singh"
+      },
+      "VAPT\nimpl java4shell fix\nSEC/046": {
+        "value": {
+          "runId": "20261215-092817-ba311b",
+          "wroteStatus": true,
+          "status": "Pass",
+          "text": "session-idle-timeout.spec.ts",
+          "testedBy": "Gurjeet Singh",
+          "testedOn": "2026-12-15 14:05"
+        },
+        "updated": "2026-12-15 14:58",
+        "by": "Gurjeet Singh"
+      },
+      "VAPT\nimpl java4shell fix\nSEC/047": {
+        "value": {
+          "runId": "20261215-092817-ba311b",
+          "wroteStatus": true,
+          "status": "Pass",
+          "text": "session-idle-timeout.spec.ts",
+          "testedBy": "Gurjeet Singh",
+          "testedOn": "2026-12-15 14:05"
+        },
+        "updated": "2026-12-15 14:58",
+        "by": "Gurjeet Singh"
+      },
+      "VAPT\nimpl java4shell fix\nSEC/048": {
+        "value": {
+          "runId": "20261215-092817-ba311b",
+          "wroteStatus": true,
+          "status": "Pass",
+          "text": "session-idle-timeout.spec.ts",
+          "testedBy": "Gurjeet Singh",
+          "testedOn": "2026-12-15 14:05"
+        },
+        "updated": "2026-12-15 14:58",
+        "by": "Gurjeet Singh"
+      },
+      "VAPT\nimpl java4shell fix\nSEC/049": {
+        "value": {
+          "runId": "20261215-092817-ba311b",
+          "wroteStatus": true,
+          "status": "Pass",
+          "text": "session-idle-timeout.spec.ts",
+          "testedBy": "Gurjeet Singh",
+          "testedOn": "2026-12-15 14:05"
+        },
+        "updated": "2026-12-15 14:58",
+        "by": "Gurjeet Singh"
+      },
+      "VAPT\nimpl java4shell fix\nSEC/051": {
+        "value": {
+          "runId": "20261215-092817-ba311b",
+          "wroteStatus": true,
+          "status": "Pass",
+          "text": "session-idle-timeout.spec.ts",
+          "testedBy": "Gurjeet Singh",
+          "testedOn": "2026-12-15 14:05"
+        },
+        "updated": "2026-12-15 14:58",
+        "by": "Gurjeet Singh"
+      },
+      "VAPT\nimpl java4shell fix\nSEC/052": {
+        "value": {
+          "runId": "20261215-092817-ba311b",
+          "wroteStatus": true,
+          "status": "Pass",
+          "text": "session-across-portals.spec.ts",
+          "testedBy": "Gurjeet Singh",
+          "testedOn": "2026-12-15 14:05"
+        },
+        "updated": "2026-12-15 14:58",
+        "by": "Gurjeet Singh"
+      },
+      "VAPT\nimpl java4shell fix\nSEC/053": {
+        "value": {
+          "runId": "20261215-092817-ba311b",
+          "wroteStatus": true,
+          "status": "Pass",
+          "text": "session-across-portals.spec.ts",
+          "testedBy": "Gurjeet Singh",
+          "testedOn": "2026-12-15 14:05"
+        },
+        "updated": "2026-12-15 14:58",
+        "by": "Gurjeet Singh"
+      },
+      "VAPT\nimpl java4shell fix\nSEC/054": {
+        "value": {
+          "runId": "20261215-092817-ba311b",
+          "wroteStatus": true,
+          "status": "Pass",
+          "text": "session-idle-timeout.spec.ts",
+          "testedBy": "Gurjeet Singh",
+          "testedOn": "2026-12-15 14:05"
+        },
+        "updated": "2026-12-15 14:58",
+        "by": "Gurjeet Singh"
+      },
+      "VAPT\nimpl java4shell fix\nSEC/055": {
+        "value": {
+          "runId": "20261215-092817-ba311b",
+          "wroteStatus": true,
+          "status": "Pass",
+          "text": "session-idle-timeout.spec.ts",
+          "testedBy": "Gurjeet Singh",
+          "testedOn": "2026-12-15 14:05"
+        },
+        "updated": "2026-12-15 14:58",
+        "by": "Gurjeet Singh"
+      },
+      "VAPT\nimpl java4shell fix\nSEC/056": {
+        "value": {
+          "runId": "20261215-092817-ba311b",
+          "wroteStatus": true,
+          "status": "Pass",
+          "text": "filestore-access-requires-token.spec.ts",
+          "testedBy": "Gurjeet Singh",
+          "testedOn": "2026-12-15 14:05"
+        },
+        "updated": "2026-12-15 14:58",
+        "by": "Gurjeet Singh"
+      },
+      "VAPT\nimpl java4shell fix\nSEC/058": {
+        "value": {
+          "runId": "20261215-092817-ba311b",
+          "wroteStatus": true,
+          "status": "Pass",
+          "text": "session-idle-timeout.spec.ts",
+          "testedBy": "Gurjeet Singh",
+          "testedOn": "2026-12-15 14:05"
+        },
+        "updated": "2026-12-15 14:58",
+        "by": "Gurjeet Singh"
+      },
+      "VAPT\nimpl java4shell fix\nSEC/061": {
+        "value": {
+          "runId": "20261215-092817-ba311b",
+          "wroteStatus": true,
+          "status": "Fail",
+          "text": "complaint-update-owner-only.spec.ts: updates citizen B was able to make, or that were refused for another reason",
+          "testedBy": "Gurjeet Singh",
+          "testedOn": "2026-12-15 14:05"
+        },
+        "updated": "2026-12-15 14:58",
+        "by": "Gurjeet Singh"
+      },
+      "VAPT\nimpl java4shell fix\nSEC/062": {
+        "value": {
+          "runId": "20261215-092817-ba311b",
+          "wroteStatus": true,
+          "status": "Pass",
+          "text": "complaint-update-owner-only.spec.ts",
+          "testedBy": "Gurjeet Singh",
+          "testedOn": "2026-12-15 14:05"
+        },
+        "updated": "2026-12-15 14:58",
+        "by": "Gurjeet Singh"
+      },
+      "VAPT\nimpl java4shell fix\nSEC/063": {
+        "value": {
+          "runId": "20261215-092817-ba311b",
+          "wroteStatus": true,
+          "status": "Pass",
+          "text": "complaint-update-owner-only.spec.ts",
+          "testedBy": "Gurjeet Singh",
+          "testedOn": "2026-12-15 14:05"
+        },
+        "updated": "2026-12-15 14:58",
+        "by": "Gurjeet Singh"
+      }
+    },
+    "issue": {
+      "https://github.com/eGov-Global/CMS-KENYA/issues/245": {
+        "value": {
+          "url": "https://github.com/eGov-Global/CMS-KENYA/issues/245",
+          "ref": "#245",
+          "added": "2026-12-15 15:23",
+          "addedBy": "Gurjeet Singh"
+        },
+        "updated": "2026-12-15 15:23",
+        "by": "Gurjeet Singh"
+      },
+      "https://github.com/eGov-Global/CMS-KENYA/issues/253": {
+        "value": {
+          "url": "https://github.com/eGov-Global/CMS-KENYA/issues/253",
+          "ref": "#253",
+          "added": "2026-12-15 17:01",
+          "addedBy": "Gurjeet Singh",
+          "title": "Employee & Citizen: Complaint description loses the text before a colon",
+          "priority": "P1",
+          "state": "open",
+          "labels": [
+            "bug"
+          ],
+          "fetchedAt": "2026-12-16 17:52",
+          "fetchError": ""
+        },
+        "updated": "2026-12-16 17:52",
+        "by": "Gurjeet Singh"
+      },
+      "https://github.com/eGov-Global/CMS-KENYA/issues/259": {
+        "value": {
+          "url": "https://github.com/eGov-Global/CMS-KENYA/issues/259",
+          "ref": "#259",
+          "added": "2026-12-15 17:25",
+          "addedBy": "Gurjeet Singh",
+          "title": "Employee: CSR user is able to submit rating for a complaint",
+          "priority": "P0",
+          "source": "bug-reporter",
+          "state": "open",
+          "labels": [
+            "bug"
+          ],
+          "fetchedAt": "2026-12-16 17:52",
+          "fetchError": ""
+        },
+        "updated": "2026-12-16 17:52",
+        "by": "Gurjeet Singh"
+      },
+      "https://github.com/eGov-Global/CMS-KENYA/issues/260": {
+        "value": {
+          "url": "https://github.com/eGov-Global/CMS-KENYA/issues/260",
+          "ref": "#260",
+          "added": "2026-12-15 18:11",
+          "addedBy": "Gurjeet Singh",
+          "title": "Configurator: ADMIN unable to edit or create role-action mapping data from UI",
+          "priority": "P0",
+          "source": "bug-reporter",
+          "state": "open",
+          "labels": [
+            "bug"
+          ],
+          "fetchedAt": "2026-12-16 17:52",
+          "fetchError": ""
+        },
+        "updated": "2026-12-16 17:52",
+        "by": "Gurjeet Singh"
+      },
+      "https://github.com/eGov-Global/CMS-KENYA/issues/261": {
+        "value": {
+          "url": "https://github.com/eGov-Global/CMS-KENYA/issues/261",
+          "ref": "#261",
+          "added": "2026-12-16 00:05",
+          "addedBy": "Gurjeet Singh",
+          "title": "Configurator: Map Config master data is unavailable in configurator and user is unable to",
+          "priority": "P0",
+          "state": "open",
+          "labels": [
+            "bug"
+          ],
+          "fetchedAt": "2026-12-16 17:52",
+          "fetchError": ""
+        },
+        "updated": "2026-12-16 17:52",
+        "by": "Gurjeet Singh"
+      },
+      "https://github.com/eGov-Global/CMS-KENYA/issues/262": {
+        "value": {
+          "url": "https://github.com/eGov-Global/CMS-KENYA/issues/262",
+          "ref": "#262",
+          "added": "2026-12-16 00:32",
+          "addedBy": "Gurjeet Singh",
+          "title": "Configurator: Unable to fetch boundary info from Map during onboarding",
+          "priority": "P1",
+          "source": "bug-reporter",
+          "state": "open",
+          "labels": [
+            "bug"
+          ],
+          "fetchedAt": "2026-12-16 17:52",
+          "fetchError": ""
+        },
+        "updated": "2026-12-16 17:52",
+        "by": "Gurjeet Singh"
+      },
+      "https://github.com/eGov-Global/CMS-KENYA/issues/263": {
+        "value": {
+          "url": "https://github.com/eGov-Global/CMS-KENYA/issues/263",
+          "ref": "#263",
+          "added": "2026-12-16 00:47",
+          "addedBy": "Gurjeet Singh",
+          "title": "Employee: User TEMP001 has access to \"Nyayo Highrise\" WARD017 but able to access",
+          "priority": "P2",
+          "state": "open",
+          "labels": [
+            "bug"
+          ],
+          "fetchedAt": "2026-12-16 17:52",
+          "fetchError": ""
+        },
+        "updated": "2026-12-16 17:52",
+        "by": "Gurjeet Singh"
+      }
+    },
+    "finding": {
+      "F-001": {
+        "value": {
+          "text": "Employee: CSR user is able to submit rating for a complaint",
+          "issue": "#259",
+          "tab": "CMS",
+          "area": "Employee",
+          "details": "CSR user is able to submit rating for a complaint\nExpected: CSR shall not be able to submit complaint\nPage: https://cms-pilot.digit.org/digit-ui/employee/pgr/complaint-details/CMS-2026-1026",
+          "source": "bug-reporter",
+          "url": "https://github.com/eGov-Global/CMS-KENYA/issues/259",
+          "state": "covered",
+          "caseId": "CMS/39",
+          "by": "Gurjeet Singh",
+          "at": "2026-12-15 17:25"
+        },
+        "updated": "2026-12-15 17:45",
+        "by": "Gurjeet Singh"
+      }
+    }
+  }
+}
